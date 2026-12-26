@@ -8,10 +8,11 @@ Context-aware notices reused across dashboard tabs. Components delegate actions 
 
 - [NoOrdersInRange.tsx](NoOrdersInRange.tsx): `NoOrdersInRange()` renders a localized empty-range message and action.
 - [RescanBanner.tsx](RescanBanner.tsx): `RescanBanner({ className? })` renders a localized cache-rescan warning and link-style button; extra classes default to an empty string.
+- [HistoryReview.tsx](HistoryReview.tsx) shows legacy ID warnings and the saved records withheld from totals.
 
 ## Invariants
 
-- Both components require `DashboardContext`, accessed through `useDashboard()`; use outside the provider throws.
+- The empty range notice and rescan banner require `DashboardContext`, accessed through `useDashboard()`; use outside the provider throws.
 - Empty-range action calls `resetRange`, not a local filter reset.
 - Rescan banner presents `role="status"`. Caller decides when cache data needs a rescan; the banner does not inspect cache schema itself.
 - Copy comes from `src/i18n`; shared controls come from `src/ui/components`.
@@ -20,7 +21,7 @@ Context-aware notices reused across dashboard tabs. Components delegate actions 
 
 - Empty-range action invokes context `resetRange`.
 - Rescan action invokes context `refresh`, which can scan Shopee through the selected dashboard host.
-- Neither component reads storage or fetches orders directly.
+- None of the notices read storage or fetches orders directly.
 
 ## Verification
 

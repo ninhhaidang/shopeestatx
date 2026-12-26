@@ -1,6 +1,7 @@
 import { deliveryDateOf } from '../../../dashboard/delivery-date.js';
 import { formatDateTime } from '../../../i18n/format.js';
 import { t } from '../../../i18n/index.js';
+import { isCancelledOrReturned } from '../../../dashboard/order-status.js';
 import type { Order } from '../../../types/index.js';
 import { money } from '../../format';
 
@@ -10,13 +11,14 @@ import { money } from '../../format';
  */
 export function OrderDetail({ order, id, excluded }: { order: Order; id: string; excluded: boolean }) {
   const delivered = deliveryDateOf(order);
+  const originalAmount = isCancelledOrReturned(order) ? order.refundAmount ?? (order.subTotal || undefined) : order.subTotal;
   // Same rule as the overview figure: only kept orders with a known items total.
   const saved = !excluded && order.itemsTotal !== undefined ? order.itemsTotal - order.subTotal : 0;
   return (
     <div id={id} role="region" aria-label={t('orders.detail', { id: order.orderId })} className="rounded-xl border border-line bg-bg p-3 @5xl:px-4">
       {excluded && (
         <p className="mb-2 text-sm font-medium text-bad">
-          {t('orders.excludedNote', { amount: money(order.refundAmount || order.subTotal) })}
+          {t('orders.excludedNote', { amount: originalAmount === undefined ? t('stats.none') : money(originalAmount) })}
         </p>
       )}
       {delivered && (

@@ -19,8 +19,8 @@
 - Explicit cursors must be safe integers that advance, or `-1` for completion. Legacy pagination stops on an empty page.
 - HTTP errors, Shopee errors, invalid response lists, and detected account changes fail collection rather than return partial success. Account comparison uses shared stable IDs first; username comparison is only a fallback when neither profile has IDs.
 - The collector preserves the original digits of numeric order and shop IDs while parsing response text. Orders deduplicate by string order ID. Missing info cards or order cards are skipped.
-- Monetary source values divide by `100000`. Cancelled/returned order subtotals become zero; their original amount remains in `refundAmount`.
-- Split parcels contribute all item groups. Delivery time comes from positive tracking timestamps; cancelled orders have no delivery timestamp. `totalCount` sums product counts, not order count.
+- Monetary source values divide by `100000`. Cancelled and returned orders contribute zero to spending. Preserve their supplied original amount, including an explicit zero, in `refundAmount`. Omit that field if neither source amount is present.
+- Split parcels contribute all item groups. If a parcel lacks its item list or a price or quantity is missing, retain the available summary and omit the incomplete item total and structured ranking data. Delivery time comes from positive tracking timestamps; cancelled orders have no delivery timestamp. `totalCount` sums product counts, not order count.
 
 ## Side Effects
 

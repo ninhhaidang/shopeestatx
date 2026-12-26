@@ -219,19 +219,21 @@ function assertSameAccount() {
 
         const productCount = infoCard.product_count || 0;
 
-        let subTotal = (infoCard.subtotal ?? infoCard.final_total ?? 0) / 100000;
-        let refundAmount = 0;
-        if (statusCode === 4 || statusCode === 12) {
-          refundAmount = subTotal;
-          subTotal = 0;
-        }
+        const rawTotal = infoCard.subtotal ?? infoCard.final_total;
+        const originalAmount = rawTotal == null ? undefined : rawTotal / 100000;
+        const cancelledOrReturned = statusCode === 4 || statusCode === 12;
+        const refundAmount = cancelledOrReturned ? originalAmount : 0;
+        const subTotal = cancelledOrReturned ? 0 : (originalAmount ?? 0);
         const shopInfo = orderCard.shop_info || {};
         const shopName = (shopInfo.username || '') + " - " + (shopInfo.shop_name || 'Unknown');
 
         // Include every parcel in split shipments, or the legacy product list.
-        const products = orderCard.parcel_cards?.length
-          ? orderCard.parcel_cards.flatMap(parcel => parcel.product_info?.item_groups || [])
-          : (orderCard.product_info?.item_groups || []);
+        const parcels = orderCard.parcel_cards?.length ? orderCard.parcel_cards : [orderCard];
+        const products = parcels.flatMap(parcel => parcel.product_info?.item_groups ?? []);
+        const items = products.flatMap(group => group.items ?? []);
+        const completePrices = parcels.every(parcel => parcel.product_info?.item_groups?.length)
+          && products.every(group => group.items?.length)
+          && items.every(item => item.amount != null && item.item_price != null);
 
         const shipping = orderDetail.shipping || item.shipping;
 
@@ -248,18 +250,18 @@ function assertSameAccount() {
 
         const deliveryDate = orderTime ? new Date(orderTime * 1000) : null;
 
-        const productSummary = products
-          .map(g => (g.items || [])
-            .map(i => `${i.name || 'N/A'} (SL: ${i.amount || 1}, Giá: ${_VietNamCurrency((i.item_price || 0) / 100000)})`)
-            .join(', '))
-          .join('; ');
+        const productSummary = products.map(group => (group.items ?? []).map(item => {
+          const price = item.item_price == null ? '—' : _VietNamCurrency(item.item_price / 100000);
+          return `${item.name || 'N/A'} (SL: ${item.amount ?? '—'}, Giá: ${price})`;
+        }).join(', ')).join('; ');
 
-        const lineItems = products.flatMap(g => (g.items || []).map(i => ({
-          name: i.name || 'N/A',
-          quantity: i.amount || 1,
-          unitPrice: (i.item_price || 0) / 100000
-        })));
-        const itemsTotal = lineItems.reduce((acc, i) => acc + i.unitPrice * i.quantity, 0);
+        // Partial parcels are useful in the summary, but cannot establish a full order total.
+        const itemsTotal = completePrices && originalAmount !== undefined
+          ? items.reduce((sum, item) => sum + (item.item_price / 100000) * item.amount, 0)
+          : undefined;
+        const lineItems = completePrices && items.every(item => item.name)
+          ? items.map(item => ({ name: item.name, quantity: item.amount, unitPrice: item.item_price / 100000 }))
+          : undefined;
 
         const name = products[0]?.items?.[0]?.name || 'Không có tên';
 
@@ -270,9 +272,9 @@ function assertSameAccount() {
           name: name,
           productCount: productCount,
           subTotal: subTotal,
-          refundAmount: refundAmount,
-          itemsTotal: itemsTotal,
-          items: lineItems,
+          ...(refundAmount !== undefined ? { refundAmount } : {}),
+          ...(itemsTotal !== undefined ? { itemsTotal } : {}),
+          ...(lineItems ? { items: lineItems } : {}),
           status: statusText,
           statusCode: statusCode,
           shopName: shopName,

@@ -34,9 +34,9 @@ export interface Order {
   deliveryDate: string | null;
   orderMonth: number | null;
   orderYear: number | null;
-  /** Original amount of an excluded order (cancelled/returned); 0 otherwise. Absent in caches saved before this field existed. */
+  /** Original amount of an excluded order (cancelled/returned); 0 otherwise. Absent if unknown or missing in the cache. */
   refundAmount?: number;
-  /** Sum of item price × quantity before order-level discounts. Absent in older caches. */
+  /** Sum of item price × quantity before order-level discounts. Absent when the source or cache is incomplete. */
   itemsTotal?: number;
   items?: OrderItem[];
 }

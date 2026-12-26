@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createContext, runInContext, runInNewContext } from 'node:vm';
 import { describe, it, expect, vi } from 'vitest';
+import { computeStats, needsRescan } from '../src/dashboard/stats';
 
 const contentScript = readFileSync(resolve(process.cwd(), 'src/content/content.js'), 'utf8');
 
@@ -458,6 +459,21 @@ describe('content script order collection', () => {
 });
 
 describe('excluded orders keep their original amount as a refund', () => {
+  it.each(['label_cancelled', 'label_return_refund_requested'])('preserves a missing original amount separately from a known zero for %s', async label => {
+    const missing = makeOrder(label);
+    const card = missing.order_list_detail.info_card;
+    Reflect.deleteProperty(card, 'subtotal');
+    Reflect.deleteProperty(card, 'final_total');
+    const zero = makeOrder(label);
+    Object.assign(zero.order_list_detail.info_card, { order_id: 'zero', subtotal: 0 });
+    const { result } = await collect([{ new_data: { next_offset: -1, order_or_checkout_data: [missing, zero] } }]);
+    const orders = result.data.orders;
+    expect(orders[0].refundAmount).toBeUndefined();
+    expect(orders[1].refundAmount).toBe(0);
+    expect(computeStats(orders).coverage.refund).toEqual({ available: 1, total: 2 });
+    expect(needsRescan(orders)).toBe(true);
+  });
+
   it('does not charge a cancelled order but records its amount as refundAmount', async () => {
     const { result } = await collect([{ new_data: { order_or_checkout_data: [makeOrder('label_cancelled')] } }, end]);
     expect(result.data.orders[0]).toMatchObject({ subTotal: 0, refundAmount: 100000 });
@@ -471,6 +487,29 @@ describe('excluded orders keep their original amount as a refund', () => {
 });
 
 describe('structured items and items total', () => {
+  it.each(['absent groups', 'incomplete parcel', 'unknown price'])('keeps spend but reports missing item coverage for %s', async scenario => {
+    const item = makeOrder();
+    const parcels = item.order_list_detail.info_card.order_list_cards[0].parcel_cards;
+    if (scenario === 'absent groups') Reflect.deleteProperty(parcels[0].product_info, 'item_groups');
+    if (scenario === 'incomplete parcel') parcels.push({ product_info: { item_groups: [] } });
+    if (scenario === 'unknown price') Reflect.deleteProperty(parcels[0].product_info.item_groups[0].items[0], 'item_price');
+    const { result } = await collect([{ new_data: { next_offset: -1, order_or_checkout_data: [item] } }]);
+    const orders = result.data.orders;
+    expect(computeStats(orders)).toMatchObject({
+      netSpend: 100000,
+      coverage: { products: { available: 0, total: 1 }, savings: { available: 0, total: 1 } },
+    });
+    expect(needsRescan(orders)).toBe(true);
+  });
+
+  it('preserves a known zero unit price as complete data', async () => {
+    const item = makeOrder();
+    item.order_list_detail.info_card.order_list_cards[0].parcel_cards[0].product_info.item_groups[0].items[0].item_price = 0;
+    const { result } = await collect([{ new_data: { next_offset: -1, order_or_checkout_data: [item] } }]);
+    expect(result.data.orders[0].itemsTotal).toBe(0);
+    expect(needsRescan(result.data.orders)).toBe(false);
+  });
+
   it('records itemsTotal as item price times quantity and a structured item list', async () => {
     const { result } = await collect([{ new_data: { order_or_checkout_data: [makeOrder()] } }, end]);
     expect(result.data.orders[0].itemsTotal).toBe(100000);
