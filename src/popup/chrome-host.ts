@@ -7,10 +7,13 @@ import { t } from '../i18n/index.js';
 const DASHBOARD = 'dashboard-app/dashboard.html';
 
 /** Opens the dashboard in the side panel; a tab when Chrome refuses (no user gesture left, or no side panel). */
-async function openView(path: string, windowId?: number) {
+async function openView(path: string, source?: number) {
   try {
-    await chrome.sidePanel.setOptions({ path, enabled: true });
-    await chrome.sidePanel.open({ windowId: windowId ?? (await chrome.windows.getCurrent()).id! });
+    // Setting a global path would also navigate panels open in other windows.
+    const tabId = source ?? (await chrome.tabs.query({ active: true, currentWindow: true }))[0]?.id;
+    if (tabId == null) throw new Error(t('popup.sourceRequired'));
+    await chrome.sidePanel.setOptions({ tabId, path, enabled: true });
+    await chrome.sidePanel.open({ tabId });
   } catch {
     await chrome.tabs.create({ url: chrome.runtime.getURL(path) });
   }
@@ -101,7 +104,7 @@ export const chromeHost: PopupHost = {
     const token = crypto.randomUUID();
     const key = await storeLaunchRequest(token, { kind: 'scan', sourceTabId: tab.id! });
     try {
-      await openView(`${DASHBOARD}?request=${token}&source=${tab.id}`, tab.windowId);
+      await openView(`${DASHBOARD}?request=${token}&source=${tab.id}`, tab.id);
     } catch (error) {
       await removeLaunchRequest(key);
       throw error;

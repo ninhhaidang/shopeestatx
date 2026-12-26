@@ -274,9 +274,23 @@ describe('Chrome popup host opens the dashboard', () => {
     expect(params.get('source')).toBe('7');
     expect(localStorage.length).toBe(0);
     expect(chrome.storage.local.set).not.toHaveBeenCalled();
-    expect(chrome.sidePanel.setOptions).toHaveBeenCalledWith({ path, enabled: true });
-    expect(chrome.sidePanel.open).toHaveBeenCalledWith({ windowId: 3 });
+    expect(chrome.sidePanel.setOptions).toHaveBeenCalledWith({ tabId: 7, path, enabled: true });
+    expect(chrome.sidePanel.open).toHaveBeenCalledWith({ tabId: 7 });
     expect(chrome.tabs.create).not.toHaveBeenCalled();
+  });
+
+  it('does not rewrite an open panel in another window when starting a second scan', async () => {
+    const chrome = installChrome(async () => {});
+    const panels = new Map<number, string>();
+    chrome.sidePanel.setOptions.mockImplementation(async ({ tabId, path }: {tabId: number; path: string}) => {
+      panels.set(tabId, path);
+    });
+    await chromeHost.startAnalysis();
+    chrome.tabs.query.mockResolvedValueOnce([{ id: 8, windowId: 4, url: 'https://shopee.vn/' }]);
+    await chromeHost.startAnalysis();
+    expect(panels.get(7)).toContain('source=7');
+    expect(panels.get(8)).toContain('source=8');
+    expect(chrome.sidePanel.open.mock.calls).toEqual([[{ tabId: 7 }], [{ tabId: 8 }]]);
   });
 
   it('opens the dashboard with a one-time share token', async () => {
@@ -312,7 +326,7 @@ describe('Chrome popup host opens the dashboard', () => {
 
     await chromeHost.openDashboard();
 
-    expect(chrome.sidePanel.setOptions).toHaveBeenCalledWith({ path: 'dashboard-app/dashboard.html', enabled: true });
+    expect(chrome.sidePanel.setOptions).toHaveBeenCalledWith({ tabId: 7, path: 'dashboard-app/dashboard.html', enabled: true });
     expect(chrome.tabs.create).toHaveBeenCalledWith({ url: 'chrome-extension://x/dashboard-app/dashboard.html' });
   });
 
