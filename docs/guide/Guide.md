@@ -1,12 +1,12 @@
 # ShopeeStatX User Guide
 
-The dashboard has three screens in the top navigation: **Overview** (Tổng quan), **Analysis** (Phân tích) and **Orders** (Đơn hàng). On narrow widths the navigation moves to the bottom and the orders table becomes a card list. Pick **Light** (default) or **Dark** at the top.
+The dashboard has three screens in the top navigation: **Overview** (Tổng quan), **Analysis** (Phân tích) and **Orders** (Đơn hàng). On narrow widths the navigation sits just below the logo and the orders table becomes a card list. Pick **Light** (default) or **Dark** at the top.
 
 ## Getting started
 
 1. Log in to [shopee.vn](https://shopee.vn); other Shopee domains are not currently configured for order retrieval.
 2. Click the ShopeeStatX icon in the Chrome toolbar, then **Start analysis**.
-3. The dashboard opens in a new tab and shows how many orders have been loaded. Data is cached locally in your browser.
+3. The dashboard opens in the side panel or in a fallback tab and shows how many orders have been loaded. Data is cached locally in your browser.
 
 ## Date range
 
@@ -43,7 +43,11 @@ When a field is missing from older orders, the dashboard shows how many related 
 
 ## Refreshing data
 
-Click **Refresh** to fetch new orders from Shopee; they are merged into the cache. Keep a logged-in Shopee tab open. Reloading the dashboard only reads the saved data; it does not scan again.
+**Refresh** uses the original Shopee tab, even after expanding the side panel. If that tab is gone or you opened saved history, open Shopee and choose **Start analysis**. Reloading only reads saved history.
+
+Each browser profile keeps one account’s history. Scanning the same account retains older orders. A different account requires confirmation before replacement. If identity is uncertain, merge only when both histories belong to you and the same account. Cancel to leave history intact. Other dashboards hide the previous account after a switch.
+
+Rescan if warned about older rounded identifiers. In Overview, inspect possible duplicates under **Đơn chờ đối chiếu**. These saved rows are held separately from spending totals.
 
 ## FAQ
 

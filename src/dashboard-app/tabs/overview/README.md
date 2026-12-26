@@ -12,7 +12,7 @@ Period-comparison text for the overview tab. Financial calculations belong to `s
 
 - Components requiring context render beneath `DashboardContext`; `orders` is range-filtered, while `data.orders` is complete history.
 - Overview totals use filtered orders. Month/year comparisons use complete history anchored by `rangeEnd(range, now)`, not the range-total amount.
-- Empty filtered orders render the shared range-reset message. Cache rescan detection examines complete history; stale refund/savings values display unavailable text.
+- Empty filtered orders render the shared range-reset message. Rescan hints apply to the current range. Partial figures include their coverage.
 - `ChangeLine` treats a null percentage as no prior-period comparison, not zero change, and names both comparison periods.
 - Top-shop bar widths are relative to the largest displayed top-shop amount.
 

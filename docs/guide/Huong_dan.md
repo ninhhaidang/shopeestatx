@@ -6,7 +6,7 @@ Dashboard có ba màn hình ở thanh điều hướng phía trên: **Tổng qua
 
 1. Đăng nhập [shopee.vn](https://shopee.vn); các tên miền Shopee khác hiện chưa được cấu hình để lấy đơn.
 2. Bấm biểu tượng ShopeeStatX trên thanh công cụ Chrome, rồi **Bắt đầu phân tích**.
-3. Dashboard mở ở tab mới, hiện tiến độ số đơn đã tải. Dữ liệu được lưu cục bộ trong trình duyệt.
+3. Dashboard mở ở bảng bên hoặc ở tab mới nếu Chrome không mở được bảng bên. Dữ liệu được lưu cục bộ trong trình duyệt.
 
 ## 🗓️ Chọn khoảng thời gian
 
@@ -27,11 +27,11 @@ Bộ chọn **Khoảng thời gian** ở đầu trang áp dụng cho cả ba mà
 ## 📊 Tổng quan
 
 - **Chi tiêu ròng**: tổng chi tiêu của các đơn hợp lệ, kèm mức tăng/giảm so với tháng trước và năm trước.
-- Bốn ô số liệu: **Số đơn**, **Trung bình/đơn**, **Giá trị đơn hủy/trả**, **Tiết kiệm ước tính**.
+- Bốn ô số liệu: **Số đơn**, **Trung bình/đơn**, **Hoàn tiền**, **Tiết kiệm ước tính**.
 - Biểu đồ **Chi tiêu theo tháng** với đường trung bình mỗi tháng; bấm một cột để xem riêng tháng đó, hoặc chọn **Bảng số liệu** để xem dạng bảng.
 - **Top shop**: bấm một shop để mở danh sách đơn của shop đó.
 
-> Đơn **đã hủy**, **trả hàng** và **chờ thanh toán** không tính vào chi tiêu. **Giá trị đơn hủy/trả** là giá trị gốc Shopee cung cấp, không xác minh giao dịch hoàn tiền. **Tiết kiệm ước tính** cộng phần chênh lệch dương giữa tiền hàng và số đã trả trên từng đơn đủ dữ liệu; Shopee không cho biết riêng voucher hay freeship (xem [docs/shopee-order-api.md](../shopee-order-api.md)).
+> Đơn **đã hủy**, **trả hàng** và **chờ thanh toán** không tính vào chi tiêu. **Hoàn tiền** là giá trị gốc của đơn huỷ hoặc trả hàng. ShopeeStatX không xác minh được khoản hoàn thực nhận. **Tiết kiệm ước tính** cộng phần chênh lệch dương giữa tiền hàng và số đã trả trên từng đơn đủ dữ liệu; Shopee không cho biết riêng voucher hay freeship (xem [docs/shopee-order-api.md](../shopee-order-api.md)).
 
 Đơn cũ có thể thiếu từng trường dữ liệu. Chú thích cạnh chỉ số cho biết có dữ liệu trên bao nhiêu đơn liên quan; "—" nghĩa là có đơn liên quan nhưng chưa có giá trị dùng được, còn số 0 là giá trị đã biết. Thiếu dữ liệu ở một trường không che chỉ số khác hay xếp hạng sản phẩm có thể tính. Có thể bấm **Phân tích lại** để thử bổ sung dữ liệu; lời nhắc có thể còn nếu Shopee không trả lại chi tiết cũ.
 
@@ -40,18 +40,22 @@ Bộ chọn **Khoảng thời gian** ở đầu trang áp dụng cho cả ba mà
 - **Tìm kiếm** theo mã đơn, tên sản phẩm hoặc shop (kết quả hiện ngay).
 - Lọc theo **trạng thái** (hàng nút kèm số đơn) và **shop**; **sắp xếp** theo ngày giao, trạng thái hoặc tổng tiền.
 - Đơn được nhóm theo tháng, có tổng tiền ở cuối danh sách; phân trang; bấm một đơn để xem chi tiết sản phẩm và tiết kiệm ước tính của đơn. Đơn bị loại được ghi rõ cùng giá trị gốc.
-- Menu **Xuất dữ liệu**: Excel (.xlsx), CSV hoặc In / PDF. File xuất đúng theo khoảng thời gian và bộ lọc đang áp dụng.
+- Menu **Xuất dữ liệu**: Excel (.xlsx), CSV hoặc In / PDF. Tệp chứa mọi trang theo bộ lọc và thứ tự đang chọn. Tên tệp dùng ngày địa phương. Nếu mở CSV bằng Excel, nhập mã đơn dưới dạng văn bản để giữ đủ chữ số.
 
 ## 🔎 Phân tích
 
-- **Biểu đồ nhiệt** số đơn mỗi ngày (tối đa 12 tháng gần nhất của khoảng đã chọn), có thể cuộn ngang.
-- **Thói quen mua sắm**: ngày trong tuần và giờ mua nhiều nhất, chuỗi tháng liên tiếp, sản phẩm mua nhiều nhất và đắt nhất, cùng bảng **shop thân thiết**; bấm một shop hoặc sản phẩm để mở các đơn liên quan.
+- **Biểu đồ nhiệt** số đơn mỗi ngày (tối đa 12 tháng gần nhất của khoảng đã chọn), tự chia thành các dải khi khung hiển thị hẹp.
+- **Thói quen mua sắm**: ngày trong tuần và giờ mua nhiều nhất, chuỗi tháng liên tiếp, sản phẩm mua nhiều nhất và đắt nhất, cùng bảng **shop thân thiết**; bấm một shop hoặc sản phẩm để mở các đơn liên quan. Nếu shop không có đơn trong khoảng đang xem, khoảng thời gian tự chuyển về **Tất cả** và vẫn lọc đúng shop.
 - **Nhận xét** tự động từ dữ liệu của bạn.
 - **Dự đoán và ngân sách**: so chi tiêu tháng này với một tháng trung bình; đặt hạn mức hàng tháng và ngưỡng cảnh báo; ShopeeStatX dự kiến chi tiêu cuối tháng và báo nếu có thể vượt ngân sách.
 
 ## 🔄 Cập nhật dữ liệu
 
-Bấm **Làm mới** để lấy đơn mới từ Shopee; các đơn mới được gộp vào dữ liệu đã lưu và có thông báo "Đã thêm n đơn hàng mới". Cần giữ tab Shopee đã đăng nhập đang mở. Tải lại trang dashboard chỉ đọc dữ liệu đã lưu, không quét lại.
+**Làm mới** dùng đúng tab Shopee đã mở bảng phân tích. Khi chuyển sang toàn màn hình, tab nguồn vẫn được giữ. Nếu đã đóng tab đó hoặc đang xem lịch sử lưu sẵn, hãy mở Shopee và chọn **Bắt đầu phân tích**. Tải lại dashboard chỉ đọc dữ liệu đã lưu.
+
+Mỗi hồ sơ trình duyệt lưu lịch sử của một tài khoản. Khi quét lại cùng tài khoản, tiện ích giữ cả các đơn cũ Shopee không trả về. Nếu tài khoản khác, bạn phải xác nhận trước khi thay thế. Nếu thiếu thông tin, chỉ chọn **Cùng tài khoản – hợp nhất** khi bạn chắc chắn. Chọn **Huỷ** để giữ nguyên dữ liệu. Các dashboard cũ sẽ ẩn lịch sử sau khi đổi tài khoản.
+
+Nếu thấy cảnh báo mã cũ có thể bị làm tròn, hãy quét lại. Trong **Tổng quan**, mở **Đơn chờ đối chiếu** để kiểm tra các bản lưu có dấu hiệu trùng với đơn mới. Tiện ích giữ riêng các bản này và tạm bỏ khỏi thống kê để tránh cộng hai lần.
 
 ## ❓ Câu hỏi thường gặp
 

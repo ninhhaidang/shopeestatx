@@ -2,9 +2,9 @@
 
 Danh sách này là mốc đối chiếu khi review hoặc viết yêu cầu «không bớt tính năng», mô tả giao diện sau redesign và phân biệt tính năng đang có với thay đổi được chủ ý chấp nhận.
 
-## Thay đổi đã chốt sau khi rà soát 3.6.0
+## Thay đổi trong 3.6.1
 
-Đây là 13 quyết định **chưa triển khai**. Các mục từ «Popup» trở đi mô tả mốc đối chiếu của bản 3.6.0. Các số Q1–Q13 tương ứng với các câu hỏi đã chốt trong ba vòng thảo luận.
+Các mã Q1–Q13 đối chiếu với [đặc tả 3.6.1](https://github.com/ninhhaidang/shopeestatx/issues/47).
 
 ### Dashboard và tab nguồn
 
@@ -37,7 +37,7 @@ Danh sách này là mốc đối chiếu khi review hoặc viết yêu cầu «k
 - Nút «Bắt đầu phân tích» mở dashboard trong bảng bên (side panel) của Chrome, cạnh trang Shopee, để lấy lịch sử đơn hàng từ phiên đăng nhập Shopee đang có; nếu Chrome không mở được bảng bên thì mở ở tab mới. Mỗi lần bấm chỉ quét một lần: tải lại hay mở lại bảng bên sau đó đọc dữ liệu đã lưu.
 - Trong bảng bên, nút «Mở toàn màn hình» (biểu tượng ↗ cạnh bộ chọn giao diện) mở dashboard ở tab mới và đóng bảng bên.
 - Popup chỉ cho bắt đầu khi URL tab hiện tại dùng HTTPS và hostname đúng là `shopee.vn` (không nhận HTTP hay tên miền con, vì bộ thu thập chỉ đọc được từ origin này); chuỗi `shopee.vn` trong đường dẫn, query hoặc hostname giả không đủ. Khi chưa ở trang phù hợp, popup hiển thị lời nhắc mở Shopee, đăng nhập và thay nút bắt đầu bằng nút mở Shopee.
-- Khi đã có dữ liệu lưu trên máy, popup hiện số đơn (đếm như ô «Số đơn» của dashboard, không tính đơn huỷ, trả hàng, chưa thanh toán) cùng thời điểm cập nhật, và có nút «Mở dashboard (dữ liệu đã lưu)» mở dashboard (bảng bên, hoặc tab mới nếu không mở được) trên dữ liệu đó mà không quét lại Shopee, kể cả khi tab hiện tại không phải Shopee. Khi đó nút chính của popup là «Tạo ảnh khoe»: mở dashboard trên dữ liệu đã lưu và mở ngay hộp tạo ảnh (chỉ một lần, mở lại bảng bên sau đó không tự mở hộp nữa); «Mở dashboard (dữ liệu đã lưu)» đứng sau nó, còn «Bắt đầu phân tích» hoặc «Mở Shopee» chuyển thành nút viền.
+- Khi đã có dữ liệu lưu trên máy, popup hiện số đơn (đếm như ô «Số đơn» của dashboard, không tính đơn huỷ, trả hàng, chưa thanh toán) cùng thời điểm cập nhật, và có nút «Mở dashboard (dữ liệu đã lưu)» mở dashboard (bảng bên, hoặc tab mới nếu không mở được) trên dữ liệu đó mà không quét lại Shopee, kể cả khi tab hiện tại không phải Shopee. Khi có ít nhất một đơn được tính vào Chi tiêu ròng, nút chính của popup là «Tạo ảnh khoe»: mở dashboard trên dữ liệu đã lưu và mở ngay hộp tạo ảnh (chỉ một lần, mở lại bảng bên sau đó không tự mở hộp nữa); «Mở dashboard (dữ liệu đã lưu)» đứng sau nó, còn «Bắt đầu phân tích» hoặc «Mở Shopee» chuyển thành nút viền.
 - Popup có liên kết ủng hộ, GitHub, đánh giá tiện ích, hướng dẫn và chính sách bảo mật, xếp thành danh sách: › mở trang trong tiện ích, ↗ mở trang ngoài.
 - Popup có bộ chọn giao diện Sáng và Tối.
 
@@ -62,15 +62,15 @@ Danh sách này là mốc đối chiếu khi review hoặc viết yêu cầu «k
 - Khi làm mới thất bại, dashboard giữ dữ liệu đang có và hiển thị thông báo lỗi.
 - Khi tải ban đầu thất bại hoặc chưa có dữ liệu, dashboard giải thích trạng thái và cung cấp hành động thử lại hoặc lấy dữ liệu.
 - Khi khoảng thời gian không có đơn hàng, cả ba màn hình có trạng thái rỗng và nút «Xem tất cả».
-- Khi dữ liệu cũ thiếu thông tin cần thiết, Tổng quan và Phân tích hiển thị lời nhắc phân tích lại để bổ sung Hoàn tiền, Tiết kiệm ước tính và chi tiết sản phẩm.
+- Khi đơn trong khoảng đang xem thiếu thông tin cần thiết, Tổng quan và Phân tích hiển thị lời nhắc phân tích lại để bổ sung Hoàn tiền, Tiết kiệm ước tính và chi tiết sản phẩm.
 - Các mốc ngày/tháng và thời gian cập nhật tương đối tự tiến khi dashboard mở lâu, không cần lấy lại lịch sử; đồng hồ cập nhật trong vòng một phút khi đang hoạt động hoặc khi quay lại tab.
 
 ## Tổng quan
 
 - Tổng quan hiển thị nổi bật Chi tiêu ròng của khoảng thời gian đang chọn và không tính đơn bị loại (hủy, trả hàng hoặc chờ thanh toán) vào chi tiêu.
-- Cạnh Chi tiêu ròng (hoặc dưới nó khi hẹp) là thẻ cam «Tổng kết Shopee {năm} của bạn» cho năm gần nhất có đơn hàng, không đổi theo khoảng đang chọn: ảnh thu nhỏ đúng ảnh sẽ lưu (mẫu và tỉ lệ chọn lần gần nhất trong hộp tạo ảnh, mặc định Siêu sale, vuông), nút «Lưu ảnh» tải ngay ảnh đó về máy, nút «Tuỳ chỉnh…» mở hộp tạo ảnh. Thẻ giữ màu thương hiệu ở cả chế độ Sáng và Tối và ẩn khi năm đó không có đơn được tính. Bốn ô số liệu nằm thành một hàng riêng bên dưới.
+- Cạnh Chi tiêu ròng (hoặc dưới nó khi hẹp) là thẻ cam «Tổng kết Shopee {năm} của bạn» cho năm gần nhất có đơn được tính, không đổi theo khoảng đang chọn: ảnh thu nhỏ đúng ảnh sẽ lưu (mẫu và tỉ lệ chọn lần gần nhất trong hộp tạo ảnh, mặc định Siêu sale, vuông), nút «Lưu ảnh» tải ngay ảnh đó về máy, nút «Tuỳ chỉnh…» mở hộp tạo ảnh. Thẻ giữ màu thương hiệu ở cả chế độ Sáng và Tối và ẩn khi năm đó không có đơn được tính. Bốn ô số liệu nằm thành một hàng riêng bên dưới.
 - Tổng quan hiển thị số đơn hàng không bị loại và Chi tiêu ròng trung bình mỗi đơn hàng trong khoảng đang chọn.
-- Tổng quan hiển thị Hoàn tiền cùng số đơn bị loại và Tiết kiệm ước tính, hoặc dấu thiếu dữ liệu khi lịch sử cũ chưa đủ thông tin.
+- Tổng quan hiển thị Hoàn tiền cùng số đơn bị loại và Tiết kiệm ước tính. Mỗi chỉ số dùng các đơn liên quan có dữ liệu, kèm độ đầy đủ nếu thiếu. Dấu «—» chỉ xuất hiện khi có đơn liên quan nhưng thiếu toàn bộ giá trị.
 - Tiết kiệm ước tính là chênh lệch giữa giá các món sau giảm giá của món và số tiền thực trả, không tách riêng voucher với miễn phí vận chuyển và có thể thấp hơn thực tế khi có phí giao hàng.
 - Tổng quan hiển thị chi tiêu của tháng được đối chiếu và phần trăm tăng hoặc giảm so với tháng trước, kèm tên cả hai tháng hoặc thông báo thiếu dữ liệu đối chiếu.
 - Tổng quan hiển thị chi tiêu của năm được đối chiếu và phần trăm tăng hoặc giảm so với năm trước, kèm tên cả hai năm hoặc thông báo thiếu dữ liệu đối chiếu.
@@ -129,14 +129,15 @@ Danh sách này là mốc đối chiếu khi review hoặc viết yêu cầu «k
 
 - Nút chính «Tạo ảnh khoe» nằm trên thanh công cụ của dashboard, thấy ở cả ba màn hình, khi năm gần nhất hoặc khoảng đang chọn có đơn được tính; nút mở hộp chọn khoảng thời gian, mẫu, tỉ lệ, tài khoản trên ảnh kèm xem trước.
 - Hộp tạo ảnh nhớ mẫu, tỉ lệ và cách hiện tài khoản chọn lần gần nhất trên trình duyệt này (lần sau mở hộp và thẻ trên Tổng quan dùng lại); nếu trình duyệt chặn lưu hoặc giá trị đã lưu không hợp lệ thì quay về Siêu sale, vuông, ẩn tài khoản.
-- Hộp tạo ảnh cho chọn khoảng «Năm {năm}» (năm gần nhất có đơn, mặc định) hoặc «Khoảng đang chọn» của dashboard; mỗi lựa chọn chỉ hiện khi có đơn được tính, và chỉ có một thì không hiện bộ chọn. Ảnh theo năm ghi «Tổng kết Shopee {năm}» ở đầu ảnh và «Chi tiêu ròng năm {năm}» trên số tiền; ảnh theo khoảng đang chọn ghi «Chi tiêu Shopee của tôi» và «Chi tiêu ròng».
-- Khi có hạng thành viên Shopee trong khoảng của ảnh, nhãn «Thành viên Bạc/Vàng/Kim Cương» thay chữ ở đầu ảnh; dưới Bạc thì không có nhãn. Nhãn là viên thuốc chuyển màu nhẹ theo chất liệu của hạng (bạc, vàng, xanh băng cho Kim Cương), chữ tối, kèm một viên đá hình thoi nhỏ cùng màu trước chữ; không có viền, bóng đổ hay hoạ tiết. Hạng là ước tính theo điều kiện Shopee công bố (blog Shopee, 13/04/2026), tính trên toàn bộ lịch sử: xét từng nửa năm 1/1–30/6 và 1/7–31/12, đếm lại từ 0 mỗi nửa năm, chỉ đơn được tính vào chi tiêu theo ngày giao, phải đạt cả số đơn lẫn số tiền (Bạc 3 đơn và 1.000.000₫, Vàng 20 đơn và 5.000.000₫, Kim Cương 75 đơn và 15.000.000₫). Mỗi nửa năm bắt đầu từ hạng khởi điểm do nửa năm trước quyết định: đạt lại Kim Cương thì giữ Kim Cương, đạt hạng khác thì bắt đầu thấp hơn một bậc (Vàng → Bạc, Bạc → không hạng), không đạt gì thì không hạng; hạng của một nửa năm là hạng cao hơn giữa hạng khởi điểm và hạng đạt được. Ảnh lấy hạng cao nhất trong các nửa năm thuộc khoảng của ảnh. Hạng thật trên Shopee có thể khác vì Shopee tự đếm (đơn ShopeeFood không có trong dữ liệu; đơn voucher, dịch vụ không phân biệt được).
+- Hộp tạo ảnh cho chọn khoảng «Năm {năm}» (năm gần nhất có đơn được tính, mặc định) hoặc «Khoảng đang chọn» của dashboard; mỗi lựa chọn chỉ hiện khi có đơn được tính, và chỉ có một thì không hiện bộ chọn. Ảnh theo năm ghi «Tổng kết Shopee {năm}» ở đầu ảnh và «Chi tiêu ròng năm {năm}» trên số tiền; ảnh theo khoảng đang chọn ghi «Chi tiêu Shopee của tôi» và «Chi tiêu ròng».
+- Khi có hạng thành viên Shopee trong khoảng của ảnh, nhãn «Thành viên Bạc/Vàng/Kim Cương» thay chữ ở đầu ảnh; dưới Bạc thì không có nhãn. Nhãn là viên thuốc chuyển màu nhẹ theo chất liệu của hạng (bạc, vàng, xanh băng cho Kim Cương), chữ tối, kèm một viên đá hình thoi nhỏ cùng màu trước chữ; không có viền, bóng đổ hay hoạ tiết. Hạng là ước tính theo điều kiện Shopee công bố (blog Shopee, 13/04/2026), tính trên toàn bộ lịch sử: xét từng nửa năm 1/1–30/6 và 1/7–31/12, đếm lại từ 0 mỗi nửa năm, chỉ đơn được tính vào chi tiêu theo ngày giao, phải đạt cả số đơn lẫn số tiền (Bạc 3 đơn và 1.000.000₫, Vàng 20 đơn và 5.000.000₫, Kim Cương 75 đơn và 15.000.000₫). Hạng khởi điểm là hạng tự đạt từ các đơn của nửa năm liền trước. Trong kỳ, người mua giữ mức cao hơn giữa hạng khởi điểm và hạng tự đạt. Hạng chỉ có nhờ thừa hưởng không truyền tiếp sang kỳ sau. Ảnh lấy hạng cao nhất trong các nửa năm thuộc khoảng của ảnh. Hạng thật trên Shopee có thể khác vì Shopee tự đếm (đơn ShopeeFood không có trong dữ liệu; đơn voucher, dịch vụ không phân biệt được).
 - Chân ảnh có mã QR dẫn tới trang ShopeeStatX trên Chrome Web Store (đặt trên nền trắng rộng hơn mã một chút, lớn hơn ở tỉ lệ ngang, để quét được ở mọi mẫu và tỉ lệ) cùng lời mời «Xem chi tiêu Shopee của bạn». Mẫu Vận đơn không còn dải mã vạch trang trí.
 - Hộp tạo ảnh cho chọn một trong mười sáu mẫu, hiện thành ảnh thu nhỏ của chính ảnh đang tạo (theo khoảng và tỉ lệ đang chọn) kèm tên, xếp lưới bốn cột, hoặc một hàng cuộn ngang trên màn hình hẹp (bảng bên) và tự cuộn tới mẫu đang chọn khi mở. Các mẫu gắn với Shopee đứng đầu: bốn mẫu mang không khí mua sắm Shopee (Siêu sale: cam chuyển vàng, tia chớp, giấy màu, túi mua hàng; Săn voucher: ô số liệu hình phiếu giảm giá có khía, phiếu có dấu %; Xu vàng: đồng xu ngôi sao, chồng xu; Thùng hàng: nền giấy kraft, băng keo, mũi tên hướng lên, hộp hàng; chỉ dùng hình chung, không dùng logo hay nhãn hiệu của Shopee), Vận đơn, Cam; sau đó Đêm, Kẹo ngọt (hồng pastel, tim), Bầu trời (mây, mặt trời), Mèo mập (dấu chân, mặt mèo), Trà xanh (lá, bát matcha), Giáng sinh (xanh thông, tuyết, bông tuyết, cây thông), Tết (đỏ vàng, viền kép, hoa mai, đồng xu), Hoá đơn (giấy in răng cưa, dấu mộc), Neon (tím, số tiền phát sáng) và Tối giản. Hình trang trí được vẽ bằng nét, không dùng emoji hay chữ, nên ảnh giống nhau trên mọi máy và không thêm chữ nào ngoài số liệu tổng hợp; chúng nằm ở mép ảnh và ô bên phải mã QR, không che chữ. Hộp cho chọn một trong bốn tỉ lệ: vuông 1080×1080, dọc 1080×1350, story 1080×1920, ngang 1200×630. Nút chính «Lưu ảnh» tải ảnh PNG về máy; nút phụ «Sao chép ảnh» đưa ảnh vào clipboard để dán vào ứng dụng chat hay bài đăng và báo đã sao chép, hoặc báo lỗi kèm gợi ý dùng «Lưu ảnh» khi trình duyệt không cho.
 - Ảnh gồm Chi tiêu ròng của khoảng đã chọn trong hộp và tối đa bốn ô số liệu, theo thứ tự Tiết kiệm ước tính, Hoàn tiền, thứ có nhiều đơn hàng nhất, chuỗi tháng có đơn hàng dài nhất, Số đơn. Ô bằng 0 hoặc thiếu dữ liệu (kể cả Hoàn tiền, Tiết kiệm ước tính khi lịch sử cũ chưa có) bị bỏ khỏi ảnh và ô kế tiếp lên thay; số ô lẻ thì ô cuối trải hết hàng. Các tỉ lệ dọc có thêm dải cột chi tiêu theo tháng (chỉ hình, không có số).
 - Khi dữ liệu có tài khoản Shopee, hộp tạo ảnh có lựa chọn «Tài khoản trên ảnh»: Ẩn (mặc định), Tên, hoặc Ảnh và tên. Tên đăng nhập (và ảnh đại diện tròn có viền) thay chữ ShopeeStatX ở đầu ảnh; chân ảnh vẫn ghi ShopeeStatX. Ảnh đại diện chỉ được tải khi chọn «Ảnh và tên», từ máy chủ ảnh của Shopee (không phải API); chưa tải được thì vòng tròn hiện chữ cái đầu của tên. Không có tài khoản thì không hiện lựa chọn này.
 - Ngoài tài khoản khi người dùng chọn hiện, ảnh chia sẻ chỉ chứa số liệu tổng hợp, không chứa tên shop, mã đơn hàng hoặc tên sản phẩm.
 - Ảnh chia sẻ dùng thương hiệu ShopeeStatX; mỗi mẫu có diện mạo cố định, không đổi theo chế độ giao diện đang chọn.
+- Thông báo sao chép chỉ áp dụng cho yêu cầu mới nhất của ảnh đang xem. Đổi mẫu, tỉ lệ, tài khoản, khoảng hoặc dữ liệu làm mất hiệu lực phản hồi cũ. Muốn thay ảnh trong clipboard, người dùng phải sao chép lại.
 - Tạo ảnh chỉ sao chép ảnh vào clipboard hoặc tải về máy, không tự đăng hoặc gửi dữ liệu lên mạng xã hội.
 
 ## Ngân sách và dự đoán
@@ -158,7 +159,7 @@ Danh sách này là mốc đối chiếu khi review hoặc viết yêu cầu «k
 - Popup, dashboard, trang chào mừng và chính sách bảo mật đều có lựa chọn Sáng và Tối.
 - Chế độ mặc định là Sáng, kể cả khi hệ thống đang dùng màu tối.
 - Lựa chọn giao diện được lưu để áp dụng ở lần mở sau và được áp dụng trước khi hiển thị nội dung.
-- Dashboard tự xếp lại theo chiều rộng vùng hiển thị, chuyển thanh điều hướng xuống dưới và giữ các chỉ số thành lưới gọn khi khổ hẹp.
+- Dashboard tự xếp lại theo chiều rộng vùng hiển thị, đặt thanh điều hướng ngay dưới logo và giữ các chỉ số thành lưới gọn khi khổ hẹp.
 - Người dùng có thể thao tác bằng bàn phím với trạng thái focus rõ ràng, chuyển tab bằng phím mũi tên hoặc phím đầu và cuối, và dùng nhãn điều khiển dành cho trình đọc màn hình.
 - Biểu đồ chi tiêu có bảng số liệu thay thế và biểu đồ nhiệt có bảng chỉ dành cho trình đọc màn hình, để không buộc người dùng đọc dữ liệu chỉ qua màu sắc hoặc hình vẽ.
 - Giao diện giảm chuyển động theo thiết lập hệ thống và định dạng số tiền, ngày giờ theo cách hiển thị tiếng Việt.
@@ -185,5 +186,4 @@ Danh sách này là mốc đối chiếu khi review hoặc viết yêu cầu «k
 - Kiểu hiển thị Ấm áp và bộ chọn Fintech/Ấm áp đã bị loại bỏ có chủ ý; dashboard chỉ còn một kiểu hiển thị (trước đây gọi là Fintech), vẫn có hai lựa chọn màu Sáng và Tối.
 - Bố cục dashboard một trang cuộn dài đã được thay có chủ ý bằng ba màn hình Tổng quan, Phân tích và Đơn hàng, không phải bỏ các chức năng được liệt kê ở trên.
 - Popup được giữ gọn như nơi khởi chạy phân tích và truy cập liên kết, thay vì lặp lại dashboard.
-- Khả năng thích ứng với vùng hẹp không đồng nghĩa đã có nút mở side panel, vì tùy chọn mở side panel chưa thuộc giao diện hiện tại.
 - Ngoài những thay đổi chủ ý nêu trên, tính năng chưa thấy trong danh sách không tự động được coi là đã được chấp thuận loại bỏ.
