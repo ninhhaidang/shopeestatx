@@ -26,7 +26,7 @@ export function BragCard({ data, year, style, onCustomize }: { data: ShareData; 
         <h2 className="text-lg font-bold leading-snug">{t('share.card.title', { year })}</h2>
         <p className="mt-0.5 text-sm text-white/85">{t('share.card.sub')}</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" className={`${action} border-white bg-white text-[#c8331a] hover:bg-white/90`} onClick={() => downloadShareImage(data, style.template, style.ratio)}>
+          <button type="button" className={`${action} border-white bg-white text-[#c8331a] hover:bg-white/90`} onClick={() => canvas.current && downloadShareImage(canvas.current)}>
             {t('share.download')}
           </button>
           <button type="button" className={`${action} border-white/60 hover:bg-white/10`} onClick={onCustomize}>

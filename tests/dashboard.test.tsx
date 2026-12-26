@@ -9,9 +9,21 @@ import { makeData, makeOrder } from './support/orders';
 import { renderSurface } from './support/render';
 import { ThemeProvider } from '../src/ui/theme/ThemeProvider';
 
-// The artwork is drawn on a canvas jsdom does not have; what the dialog asks for is asserted.
+// Track what was painted on each jsdom canvas so that export assertions use the visible preview.
 const shareImage = vi.hoisted(() => ({ copyShareImage: vi.fn(), downloadShareImage: vi.fn(), drawShareImage: vi.fn() }));
-vi.mock('../src/dashboard/share-image', async original => ({ ...(await original<typeof import('../src/dashboard/share-image')>()), ...shareImage }));
+vi.mock('../src/dashboard/share-image', async original => {
+  const artwork = (canvas: HTMLCanvasElement) => {
+    const paint = shareImage.drawShareImage.mock.calls.findLast(([target]) => target === canvas);
+    if (!paint || !canvas.isConnected || paint[4] !== 1) throw new Error('Expected a rendered full-size preview');
+    return paint.slice(1, 4);
+  };
+  return {
+    ...(await original<typeof import('../src/dashboard/share-image')>()),
+    drawShareImage: shareImage.drawShareImage,
+    downloadShareImage: (canvas: HTMLCanvasElement) => shareImage.downloadShareImage(...artwork(canvas)),
+    copyShareImage: (canvas: HTMLCanvasElement) => shareImage.copyShareImage(...artwork(canvas)),
+  };
+});
 
 const NOW = new Date(2026, 9, 24, 12, 0); // 24 Oct 2026, noon
 

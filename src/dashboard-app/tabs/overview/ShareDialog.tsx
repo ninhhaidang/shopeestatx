@@ -108,7 +108,6 @@ export function ShareDialog({ options, hasAccount, style, onStyle, onClose }: { 
   const setRatio = (next: ShareRatio) => onStyle({ ...style, ratio: next });
   const [copied, setCopied] = useState<'done' | 'failed' | null>(null);
   const copyGeneration = useRef(0);
-  const latestCopy = useRef(0);
   const data = (options.find(o => o.key === period) ?? options[0]).data;
 
   useShareCanvas(canvas, data, template, ratio);
@@ -119,16 +118,13 @@ export function ShareDialog({ options, hasAccount, style, onStyle, onClose }: { 
   }, [data, template, ratio, style.account]);
 
   const copy = () => {
-    const generation = copyGeneration.current;
-    const request = ++latestCopy.current;
-    void copyShareImage(data, template, ratio).then(
-      () => {
-        if (generation === copyGeneration.current && request === latestCopy.current) setCopied('done');
-      },
-      () => {
-        if (generation === copyGeneration.current && request === latestCopy.current) setCopied('failed');
-      },
-    );
+    if (!canvas.current) return;
+    const generation = ++copyGeneration.current;
+    setCopied(null);
+    const finish = (result: 'done' | 'failed') => {
+      if (copyGeneration.current === generation) setCopied(result);
+    };
+    void copyShareImage(canvas.current).then(() => finish('done'), () => finish('failed'));
   };
 
   return (
@@ -157,7 +153,7 @@ export function ShareDialog({ options, hasAccount, style, onStyle, onClose }: { 
             )}
             <div className="mt-auto flex flex-col gap-2">
               <p role="status" className={`text-sm ${copied === 'failed' ? 'text-bad' : 'text-good'}`}>{copied && t(`share.copy.${copied}`)}</p>
-              <Button onClick={() => downloadShareImage(data, template, ratio)}>{t('share.download')}</Button>
+              <Button onClick={() => canvas.current && downloadShareImage(canvas.current)}>{t('share.download')}</Button>
               <Button variant="secondary" onClick={() => void copy()}>{t('share.copy')}</Button>
               <DialogClose render={<Button variant="secondary" />}>{t('share.close')}</DialogClose>
             </div>

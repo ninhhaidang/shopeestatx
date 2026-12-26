@@ -25,7 +25,7 @@ Inputs use `Order`, `OrderData`, `DateRange`, and related types from `src/types/
 | [order-query.ts](order-query.ts) | `sortOrders(orders, field, direction)` returns a sorted copy for delivery date, subtotal, or status code. `matchesStatusAndSearch(order, status, searchTerm)` combines an optional status code with a caller-lowercased search term across ID, product, seller, summary, and status. |
 | [merge.ts](merge.ts) | `mergeOrderData(cached, fresh, now)` returns `{ data, added }`: merges by string order ID, keeps fresh values and cached-only orders, and recalculates totals and cache timestamp. |
 | [export.ts](export.ts) | `exportToExcel(filtered): Promise<void>` downloads XLSX through lazy-loaded ExcelJS. `exportToCSV(filtered)` downloads UTF-8 BOM CSV. |
-| [share-image.ts](share-image.ts) | `shareDataOf(orders, tier, year?)` builds the image's period-scoped stats and coverage. `drawShareImage(canvas, data, template?, ratio?)` paints the selected image; download and clipboard use the same data. |
+| [share-image.ts](share-image.ts) | `shareDataOf(orders, tier, year?)` builds the image's period-scoped stats and coverage. `drawShareImage(canvas, data, template?, ratio?)` paints the selected image; download and clipboard encode this full-size preview canvas directly. |
 | [mock-data.ts](mock-data.ts) | `mockData: OrderData` supplies forty generated preview/development orders and a demo user outside the extension context. |
 
 ## Invariants

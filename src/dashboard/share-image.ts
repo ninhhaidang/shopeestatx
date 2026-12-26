@@ -387,17 +387,13 @@ export function drawShareImage(canvas: HTMLCanvasElement, data: ShareData, templ
 }
 
 /** Puts the PNG on the clipboard, ready to paste into a chat. Rejects where the browser refuses. */
-export async function copyShareImage(data: ShareData, template: ShareTemplate, ratio: ShareRatio): Promise<void> {
-  const canvas = document.createElement('canvas');
-  drawShareImage(canvas, data, template, ratio);
+export async function copyShareImage(canvas: HTMLCanvasElement): Promise<void> {
   // The blob is handed over as a promise so the write still counts as part of the click.
   const png = new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error('toBlob'))), 'image/png'));
   await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
 }
 
-export function downloadShareImage(data: ShareData, template: ShareTemplate, ratio: ShareRatio): void {
-  const canvas = document.createElement('canvas');
-  drawShareImage(canvas, data, template, ratio);
+export function downloadShareImage(canvas: HTMLCanvasElement): void {
   const a = document.createElement('a');
   a.href = canvas.toDataURL('image/png');
   a.download = t('stats.share.file');
