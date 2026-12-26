@@ -134,6 +134,14 @@ export function Dashboard({ host, now = currentTime }: { host: DashboardHost; no
     : undefined;
   const status = refreshing ? (progressText ?? t('dash.refreshing')) : notice?.text;
 
+  if (phase === 'changed') {
+    return (
+      <main className="min-h-dvh bg-bg px-4 py-8 text-fg">
+        <StateMessage title={t('account.changed')} action={host.openSaved && { label: t('account.view'), onClick: host.openSaved }} />
+      </main>
+    );
+  }
+
   let content;
   if (phase === 'loading') {
     content = (

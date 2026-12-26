@@ -251,6 +251,8 @@
   "dash.range.month": "Tháng",
   "dash.range.from": "Từ ngày",
   "dash.range.to": "Đến ngày",
+  "account.changed": "Tài khoản đã thay đổi",
+  "account.view": "Xem dữ liệu mới",
   "account.unknown": "Chưa xác định được tài khoản",
   "account.different": "Tài khoản Shopee khác",
   "account.check": "Chỉ hợp nhất nếu cả hai lịch sử thuộc cùng một tài khoản. Thay thế sẽ xoá lịch sử cũ trên máy.",

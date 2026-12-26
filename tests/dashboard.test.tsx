@@ -564,6 +564,33 @@ describe('tải dữ liệu', () => {
     expect(screen.queryByTestId('account') !== null).toBe(choice === 'close');
   });
 
+  it('hides the account, chart and share dialog in the previous window until a deliberate reopen', async () => {
+    let changed!: () => void;
+    const openSaved = vi.fn();
+    const unsubscribe = vi.fn();
+    const refresh = vi.fn(() => new Promise<never>(() => {}));
+    const { user, unmount } = renderDashboard(makeHost({
+      loadCached: async () => ({ ...DATA, user: { username: 'old-account', avatar: '' } }),
+      refresh, openSaved,
+      onAccountReplaced: listener => { changed = listener; return unsubscribe; },
+    }));
+    await screen.findByTestId('account');
+    await user.click(screen.getByRole('button', { name: 'Làm mới' }));
+    await user.click(screen.getByRole('button', { name: 'Tạo ảnh khoe' }));
+    expect(screen.getByRole('dialog')).toBeVisible();
+    act(() => changed());
+    expect(screen.getByText('Tài khoản đã thay đổi')).toBeVisible();
+    expect(screen.queryByTestId('account')).toBeNull();
+    expect(screen.queryByTestId('net-spend')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(openSaved).not.toHaveBeenCalled();
+    expect(refresh.mock.calls[0][3].aborted).toBe(true);
+    await user.click(screen.getByRole('button', { name: 'Xem dữ liệu mới' }));
+    expect(openSaved).toHaveBeenCalledOnce();
+    unmount();
+    expect(unsubscribe).toHaveBeenCalledOnce();
+  });
+
   it('explains when there are no orders yet and can fetch them', async () => {
     const host = makeHost({ loadCached: vi.fn().mockResolvedValue(null) });
     const { user } = renderDashboard(host);

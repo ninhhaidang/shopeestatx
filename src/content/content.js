@@ -5,6 +5,7 @@
 // global, and a top-level const/let redeclared on a second injection fails silently.
 (async function () {
 const scanId = typeof window.__shopeestatxScanId === 'string' ? window.__shopeestatxScanId : '';
+const signal = window.__shopeestatxController?.signal;
 // Copied to dist unchanged, so these repeat src/config.ts.
 const SHOPEE_DOMAIN = 'shopee.vn';
 const MESSAGE_SOURCE = 'shopee-stats';
@@ -52,6 +53,7 @@ const startingUser = getUserProfile();
 
 // Compare only IDs shared by both sources; names are weaker than stable IDs.
 function assertSameAccount() {
+  signal?.throwIfAborted();
   const current = getUserProfile();
   if (!startingUser || !current) return;
   let changed = false;
@@ -81,7 +83,7 @@ function assertSameAccount() {
   async function getOrders(offset, limit) {
     assertSameAccount();
     const url = "https://" + SHOPEE_DOMAIN + "/api/v4/order/get_all_order_and_checkout_list?limit=" + limit + "&offset=" + offset;
-    const response = await fetch(url);
+    const response = await fetch(url, { signal });
     assertSameAccount();
     if (!response.ok) {
       throw new Error(`Failed to fetch orders (HTTP ${response.status})`);

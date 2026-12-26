@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { chromeHost } from '../src/dashboard-app/chrome-host';
 import { STORAGE_KEYS } from '../src/config';
 import { makeData, makeOrder } from './support/orders';
+import type { DecideAccount } from '../src/dashboard-app/host';
 import type { OrderData } from '../src/types';
 
 const profile = (id: number) => ({ userId: id, username: `user-${id}`, avatar: '' });
@@ -15,6 +16,8 @@ function install(initial: OrderData) {
   const scans = new Map<number, Deferred<unknown>>();
   const started = new Map<number, Deferred<void>>();
   const listeners = new Set<(message: unknown, sender: Sender) => void>();
+  type Observer = (changes: Record<string, chrome.storage.StorageChange>, area: string) => void;
+  const observers = new Set<Observer>();
   const tokens = new Map<number, string>();
   const locks = new Map<string, Promise<unknown>>();
   vi.stubGlobal('navigator', { locks: { request: (name: string, run: () => Promise<unknown>) => {
@@ -23,9 +26,16 @@ function install(initial: OrderData) {
     return pending;
   } } });
   vi.stubGlobal('chrome', {
-    storage: { local: {
+    storage: { onChanged: {
+      addListener: (listener: Observer) => observers.add(listener),
+      removeListener: (listener: Observer) => observers.delete(listener),
+    }, local: {
       get: async () => structuredClone(stored),
-      set: async (values: Record<string, unknown>) => { Object.assign(stored, structuredClone(values)); },
+      set: async (values: Record<string, unknown>) => {
+        const changes = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, { oldValue: stored[key], newValue: value }]));
+        Object.assign(stored, structuredClone(values));
+        observers.forEach(fn => fn(changes, 'local'));
+      },
     } },
     runtime: { onMessage: {
       addListener: (listener: (message: unknown, sender: Sender) => void) => listeners.add(listener),
@@ -41,11 +51,11 @@ function install(initial: OrderData) {
     } },
   });
   return {
-    async begin(tabId: number, mode: 'merge' | 'replace' = 'merge', onProgress = (_: number) => {}) {
+    async begin(tabId: number, mode: 'merge' | 'replace' = 'merge', onProgress = (_: number) => {}, decide: DecideAccount = async () => 'replace', signal?: AbortSignal) {
       stored[STORAGE_KEYS.TAB_ID] = tabId;
       const ready = deferred<void>();
       started.set(tabId, ready);
-      const result = chromeHost.refresh(onProgress, mode, async () => 'replace');
+      const result = chromeHost.refresh(onProgress, mode, decide, signal);
       await ready.promise;
       return { result, finish: (data: OrderData) => scans.get(tabId)!.resolve([{ result: { success: true, data } }]) };
     },
@@ -61,6 +71,55 @@ beforeEach(() => vi.unstubAllGlobals());
 afterEach(() => vi.unstubAllGlobals());
 
 describe('concurrent dashboard scans', () => {
+  it('notifies only other windows when a replacement is committed', async () => {
+    const cache = install(makeData([order('A')], { user: profile(1) }));
+    vi.resetModules();
+    const other = (await import('../src/dashboard-app/chrome-host')).chromeHost;
+    const selfChanged = vi.fn();
+    const otherChanged = vi.fn();
+    const stop = chromeHost.onAccountReplaced!(selfChanged);
+    const stopOther = other.onAccountReplaced!(otherChanged);
+    const same = await cache.begin(123);
+    same.finish(makeData([order('C')], { user: profile(1) }));
+    await same.result;
+    expect(otherChanged).not.toHaveBeenCalled();
+    const switching = await cache.begin(123);
+    switching.finish(makeData([order('B')], { user: profile(2) }));
+    await switching.result;
+    expect(otherChanged).toHaveBeenCalledOnce();
+    expect(selfChanged).not.toHaveBeenCalled();
+    stop();
+    stopOther();
+  });
+
+  it('does not lock out another window or honour a decision about a superseded history', async () => {
+    const cache = install(makeData([order('A')], { user: profile(1) }));
+    const asked = deferred<void>();
+    const answer = deferred<'replace'>();
+    const first = await cache.begin(123, 'merge', undefined, () => { asked.resolve(); return answer.promise; });
+    first.finish(makeData([order('B')], { user: profile(2) }));
+    await asked.promise;
+    const next = await cache.begin(124);
+    next.finish(makeData([order('C')], { user: profile(3) }));
+    await next.result;
+    answer.resolve('replace');
+    await expect(first.result).rejects.toThrow(/thay thế/);
+    expect(cache.cached().orders.map(o => o.orderId)).toEqual(['C']);
+  });
+
+  it('drops the result and progress of a scan stopped by a switch notification', async () => {
+    const cache = install(makeData([order('A')], { user: profile(1) }));
+    const controller = new AbortController();
+    const progress = vi.fn();
+    const first = await cache.begin(123, 'merge', progress, undefined, controller.signal);
+    controller.abort();
+    await cache.progress(123, 5);
+    first.finish(makeData([order('LATE')], { user: profile(1) }));
+    await expect(first.result).rejects.toThrow();
+    expect(progress).not.toHaveBeenCalled();
+    expect(cache.cached().orders.map(o => o.orderId)).toEqual(['A']);
+  });
+
   it('keeps orders another dashboard committed during a slower refresh', async () => {
     const cache = install(makeData([order('C')], { user: profile(1) }));
     const first = await cache.begin(123);
@@ -137,6 +196,19 @@ describe('concurrent dashboard scans', () => {
     const rejected = expect(older.result).rejects.toThrow();
     older.finish(makeData([order('A')], { user: profile(1) }));
     await rejected;
+  });
+
+  it('discards the old account even if the storage notification reaches a later-started scan late', async () => {
+    const cache = install(makeData([order('A')], { user: profile(1) }));
+    const switchAccount = await cache.begin(123);
+    const decide = vi.fn(async () => 'replace' as const);
+    const stale = await cache.begin(124, 'merge', undefined, decide);
+    switchAccount.finish(makeData([order('B')], { user: profile(2) }));
+    await switchAccount.result;
+    stale.finish(makeData([order('A')], { user: profile(1) }));
+    await expect(stale.result).rejects.toThrow(/thay thế/);
+    expect(decide).not.toHaveBeenCalled();
+    expect(cache.cached().user?.userId).toBe(2);
   });
 
   it('accepts a newer refresh of the same account after another scan discovers the account change', async () => {

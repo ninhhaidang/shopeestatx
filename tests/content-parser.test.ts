@@ -227,6 +227,24 @@ describe('content script order collection', () => {
     expect(result.data).toBeUndefined();
   });
 
+  it('stops after the current request when another window aborts the scan', async () => {
+    const controller = new AbortController();
+    const fetch = vi.fn(async (_url: string, options: RequestInit) => {
+      expect(options.signal).toBe(controller.signal);
+      controller.abort();
+      return { ok: true, json: async () => ({ new_data: { next_offset: 20, order_or_checkout_data: [makeOrder()] } }) };
+    });
+    const postMessage = vi.fn();
+    const result = await runInNewContext(contentScript, {
+      fetch, window: { postMessage, __shopeestatxController: controller }, localStorage: { getItem: () => null }, console: { error: vi.fn() },
+    });
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(controller.signal.aborted).toBe(true);
+    expect(postMessage).not.toHaveBeenCalled();
+    expect(result.success).toBe(false);
+    expect(result.data).toBeUndefined();
+  });
+
   it('captures starting scan token for progress even when global token changes', async () => {
     const postMessage = vi.fn();
     const window = { postMessage, __shopeestatxScanId: 'scan-first' };

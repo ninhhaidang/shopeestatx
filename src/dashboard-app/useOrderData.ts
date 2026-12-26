@@ -6,7 +6,7 @@ import { CancelledScan, type AccountChoice, type AccountQuestion, type Dashboard
 /** No progress for this long: tell the user Shopee is slow. */
 const STALL_MS = 30_000;
 
-type Phase = 'loading' | 'empty' | 'error' | 'ready';
+type Phase = 'changed' | 'loading' | 'empty' | 'error' | 'ready';
 
 export interface OrderDataState {
   decision?: { question: AccountQuestion; choose: (choice: AccountChoice) => void };
@@ -33,6 +33,7 @@ export function useOrderData(host: DashboardHost): OrderDataState & { refresh: (
   const [state, setState] = useState<OrderDataState>({
     phase: 'loading', data: null, progress: null, stalled: false, scanning: host.scanOnOpen, refreshing: false, notice: null, error: null,
   });
+  const [session] = useState(() => new AbortController());
   const busy = useRef(false);
   const dataRef = useRef<OrderData | null>(null);
   const stallTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -43,7 +44,7 @@ export function useOrderData(host: DashboardHost): OrderDataState & { refresh: (
   }, []);
 
   const scan = useCallback(async () => {
-    if (busy.current) return;
+    if (busy.current || session.signal.aborted) return;
     busy.current = true;
     // With data on screen a scan runs in the background; otherwise it replaces the screen with the skeleton.
     const background = dataRef.current !== null;
@@ -53,12 +54,21 @@ export function useOrderData(host: DashboardHost): OrderDataState & { refresh: (
     armStall();
     try {
       const { data, added } = await host.refresh(count => {
+        if (session.signal.aborted) return;
         setState(s => ({ ...s, progress: count, stalled: false }));
         armStall();
       }, background ? 'merge' : 'replace', question => new Promise(resolve => {
         clearTimeout(stallTimer.current);
-        setState(s => ({ ...s, stalled: false, decision: { question, choose: resolve } }));
-      }));
+        if (session.signal.aborted) return resolve('cancel');
+        const cancel = () => resolve('cancel');
+        const choose = (choice: AccountChoice) => {
+          session.signal.removeEventListener('abort', cancel);
+          resolve(choice);
+        };
+        session.signal.addEventListener('abort', cancel, { once: true });
+        setState(s => ({ ...s, stalled: false, decision: { question, choose } }));
+      }), session.signal);
+      if (session.signal.aborted) return;
       dataRef.current = data;
       setState(s => ({
         ...s,
@@ -67,11 +77,13 @@ export function useOrderData(host: DashboardHost): OrderDataState & { refresh: (
         notice: background ? { kind: 'info', text: added > 0 ? t('dash.added', { n: added }) : t('dash.noneAdded') } : null,
       }));
     } catch (e) {
+      if (session.signal.aborted) return;
       const notice = e instanceof CancelledScan
         ? { kind: 'info' as const, text: e.message }
         : { kind: 'error' as const, text: t('dash.refreshError', { message: messageOf(e) }) };
       // A failed first scan still shows what an earlier scan saved, instead of a dead-end error.
       const saved = background ? null : await host.loadCached().catch(() => null);
+      if (session.signal.aborted) return;
       if (saved?.orders.length) dataRef.current = saved;
       setState(s => background ? { ...s, notice }
         : dataRef.current ? { ...s, phase: 'ready', data: dataRef.current, notice }
@@ -81,22 +93,37 @@ export function useOrderData(host: DashboardHost): OrderDataState & { refresh: (
       busy.current = false;
       setState(s => ({ ...s, decision: undefined, refreshing: false, scanning: false, progress: null, stalled: false }));
     }
-  }, [host, armStall]);
+  }, [host, armStall, session]);
+
+  useEffect(() => {
+    const unsubscribe = host.onAccountReplaced?.(() => {
+      session.abort();
+      clearTimeout(stallTimer.current);
+      dataRef.current = null;
+      setState({ phase: 'changed', data: null, progress: null, stalled: false, scanning: false, refreshing: false, notice: null, error: null });
+    });
+    return () => {
+      clearTimeout(stallTimer.current);
+      unsubscribe?.();
+    };
+  }, [host, session]);
 
   useEffect(() => {
     if (host.scanOnOpen) {
       void scan();
       return;
     }
+    let live = true;
     host.loadCached().then(
       data => {
+        if (!live || session.signal.aborted) return;
         dataRef.current = data && data.orders.length > 0 ? data : null;
         setState(s => ({ ...s, phase: dataRef.current ? 'ready' : 'empty', data: dataRef.current }));
       },
-      e => setState(s => ({ ...s, phase: 'error', error: messageOf(e) })),
+      e => live && !session.signal.aborted && setState(s => ({ ...s, phase: 'error', error: messageOf(e) })),
     );
-    return () => clearTimeout(stallTimer.current);
-  }, [host, scan]);
+    return () => { live = false; };
+  }, [host, scan, session]);
 
   return { ...state, refresh: () => void scan() };
 }
