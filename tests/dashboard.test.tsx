@@ -255,7 +255,7 @@ describe('Tổng quan', () => {
 
     expect(shareImage.downloadShareImage).toHaveBeenCalledOnce();
     const [data, template, ratio] = shareImage.downloadShareImage.mock.calls[0];
-    expect(data).toMatchObject({ stats: { netSpend: 1_300_000 }, financialAvailable: true, orders: 4, year: undefined });
+    expect(data).toMatchObject({ stats: { netSpend: 1_300_000 }, orders: 4, year: undefined });
     expect(data.monthly.at(-1)).toBe(450_000);
     expect([template, ratio]).toEqual(['night', 'story']);
   });
@@ -392,6 +392,86 @@ describe('Tổng quan', () => {
     await user.click(card.getByRole('button', { name: 'Tuỳ chỉnh…' }));
     const dialog = within(screen.getByRole('dialog', { name: 'Tạo ảnh khoe' }));
     expect(dialog.getByRole('radio', { name: 'Năm 2026' })).toBeChecked();
+  });
+
+  it('offers only the latest eligible year when the selected range has no spend orders', async () => {
+    const data = makeData([
+      makeOrder('2025-09-10T10:00:00', { subTotal: 200_000 }),
+      makeOrder('2026-10-10T10:00:00', { statusCode: 4, subTotal: 0, refundAmount: 100_000 }),
+    ]);
+    const { user } = renderDashboard(makeHost({ loadCached: vi.fn().mockResolvedValue(data) }));
+
+    const card = within(await screen.findByRole('region', { name: 'Tổng kết Shopee 2025 của bạn' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Khoảng thời gian' }), 'thisMonth');
+    await user.click(screen.getByRole('button', { name: 'Tạo ảnh khoe' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Tạo ảnh khoe' }));
+
+    expect(card.getByRole('button', { name: 'Lưu ảnh' })).toBeEnabled();
+    expect(dialog.queryByRole('radio', { name: 'Khoảng đang chọn' })).not.toBeInTheDocument();
+    await user.click(dialog.getByRole('button', { name: 'Lưu ảnh' }));
+    expect(shareImage.downloadShareImage).toHaveBeenCalledWith(expect.objectContaining({ year: 2025, orders: 1 }), 'sale', 'square');
+  });
+
+  it('allows a zero-value eligible order and an undated eligible order to create range images', async () => {
+    const zero = makeData([makeOrder('2026-10-10T10:00:00', { subTotal: 0, itemsTotal: 0 })]);
+    const { user, unmount } = renderDashboard(makeHost({ loadCached: vi.fn().mockResolvedValue(zero) }));
+    await user.click(await screen.findByRole('button', { name: 'Tạo ảnh khoe' }));
+    let dialog = within(screen.getByRole('dialog', { name: 'Tạo ảnh khoe' }));
+    await user.click(dialog.getByRole('button', { name: 'Lưu ảnh' }));
+    expect(shareImage.downloadShareImage).toHaveBeenCalledWith(expect.objectContaining({ orders: 1, stats: expect.objectContaining({ netSpend: 0 }) }), 'sale', 'square');
+
+    unmount();
+    const undated = makeData([makeOrder(null, { subTotal: 200_000 })]);
+    const second = renderDashboard(makeHost({ loadCached: vi.fn().mockResolvedValue(undated) }));
+    await second.user.click(await screen.findByRole('button', { name: 'Tạo ảnh khoe' }));
+    dialog = within(screen.getByRole('dialog', { name: 'Tạo ảnh khoe' }));
+    expect(screen.queryByRole('region', { name: /Tổng kết Shopee/ })).not.toBeInTheDocument();
+    expect(dialog.queryByRole('radio', { name: /Năm/ })).not.toBeInTheDocument();
+    await second.user.click(dialog.getByRole('button', { name: 'Lưu ảnh' }));
+    expect(shareImage.downloadShareImage).toHaveBeenLastCalledWith(expect.objectContaining({ year: undefined, orders: 1, stats: expect.objectContaining({ netSpend: 200_000 }) }), 'sale', 'square');
+    expect(shareImage.downloadShareImage.mock.calls.at(-1)?.[0].monthly).toEqual([]);
+  });
+
+  it('uses only the selected image range for completeness in preview, download and copy', async () => {
+    const data = makeData([
+      makeOrder('2025-09-10T10:00:00', { statusCode: 4, subTotal: 0, refundAmount: undefined, itemsTotal: undefined, items: undefined }),
+      makeOrder('2026-10-10T10:00:00', { subTotal: 100_000, itemsTotal: 160_000, items: [{ name: 'Túi vải', quantity: 1, unitPrice: 100_000 }] }),
+    ]);
+    shareImage.copyShareImage.mockResolvedValueOnce(undefined);
+    const { user } = renderDashboard(makeHost({ loadCached: vi.fn().mockResolvedValue(data) }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Khoảng thời gian' }), 'thisYear');
+    await user.click(await screen.findByRole('button', { name: 'Tạo ảnh khoe' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Tạo ảnh khoe' }));
+    await user.click(dialog.getByRole('radio', { name: 'Khoảng đang chọn' }));
+
+    const previewHasRangeData = shareImage.drawShareImage.mock.calls.some(([, image]) =>
+      image.year === undefined && image.orders === 1 && image.stats.coverage.savings.available === 1 && image.stats.coverage.savings.total === 1,
+    );
+    expect(previewHasRangeData).toBe(true);
+    await user.click(dialog.getByRole('button', { name: 'Lưu ảnh' }));
+    await user.click(dialog.getByRole('button', { name: 'Sao chép ảnh' }));
+    expect(shareImage.copyShareImage.mock.calls[0][0]).toEqual(shareImage.downloadShareImage.mock.calls[0][0]);
+    expect(shareImage.copyShareImage.mock.calls[0][0]).toMatchObject({
+      stats: { estimatedSavings: 60_000, coverage: { savings: { available: 1, total: 1 }, products: { available: 1, total: 1 }, dates: { available: 1, total: 1 } } },
+      monthly: [100_000],
+      orders: 1,
+      year: undefined,
+    });
+  });
+
+  it('does not show sharing or open its dialog for only excluded orders', async () => {
+    const data = makeData([
+      makeOrder('2026-10-10T10:00:00', { statusCode: 4, status: 'Đã hủy', subTotal: 0, refundAmount: 100_000 }),
+      makeOrder('2026-10-11T10:00:00', { statusCode: 9, status: 'Chờ thanh toán', subTotal: 0 }),
+      makeOrder('2026-10-12T10:00:00', { statusCode: 12, status: 'Trả hàng', subTotal: 0, refundAmount: 100_000 }),
+    ]);
+    const { user } = renderDashboard(makeHost({ loadCached: vi.fn().mockResolvedValue(data), shareOnOpen: true }));
+
+    await screen.findByRole('tab', { name: 'Đơn hàng' });
+    expect(screen.queryByRole('button', { name: 'Tạo ảnh khoe' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Tạo ảnh khoe' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Đơn hàng' }));
+    expect(screen.getAllByText('Đã hủy').length).toBeGreaterThan(0);
   });
 
   it('uses the tier earned in the previous half-year on the year card', async () => {

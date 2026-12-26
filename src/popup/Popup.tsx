@@ -100,10 +100,10 @@ export function Popup({ host, now = new Date() }: { host: PopupHost; now?: Date 
         )}
         {actionError && <p role="alert" className="rounded-lg bg-warn-bg px-3 py-2 text-sm text-warn-fg">{actionError}</p>}
 
-        {/* With cached orders the share image leads; scanning again becomes a secondary action. */}
+        {/* Share leads when saved history contains at least one eligible spend order. */}
         {cache && (
           <>
-            <Button onClick={() => runAction(() => host.openDashboard(true))}>{t('share.open')}</Button>
+            {cache.orders > 0 && <Button onClick={() => runAction(() => host.openDashboard(true))}>{t('share.open')}</Button>}
             <Button variant="secondary" onClick={() => runAction(() => host.openDashboard())}>
               {t('popup.openDashboard')}
             </Button>

@@ -2,9 +2,9 @@ import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { monthOf, orderYears } from '../dashboard/month.js';
 import { shopIdentity } from '../dashboard/shop.js';
+import { isExcludedOrder } from '../dashboard/order-status.js';
 import { shareDataOf, type ShareAccount } from '../dashboard/share-image.js';
 import { tierBetween } from '../dashboard/tier.js';
-import { needsRescan } from '../dashboard/stats.js';
 import { filterByRange, resolveRange, type RangeSelection } from '../dashboard/range.js';
 import { t } from '../i18n/index.js';
 import { Button } from '../ui/components/Button';
@@ -90,9 +90,9 @@ export function Dashboard({ host, now = currentTime }: { host: DashboardHost; no
   }, [now, data]);
   const range = useMemo(() => resolveRange(selection, clock), [selection, clock]);
   const years = useMemo(() => (data ? orderYears(data.orders) : []), [data]);
+  const shareYears = useMemo(() => (data ? orderYears(data.orders.filter(o => !isExcludedOrder(o))) : []), [data]);
   const orders = useMemo(() => (data ? filterByRange(data.orders, range) : []), [data, range]);
-  const stale = useMemo(() => (data ? needsRescan(data.orders) : false), [data]);
-  // The image leads with the latest year that has orders: a year-end summary.
+  // The image leads with the latest year that has an eligible spend order.
   const [shareStyle, setShareStyleState] = useState(loadShareStyle);
   const setShareStyle = (next: ShareStyle) => {
     setShareStyleState(next);
@@ -106,14 +106,22 @@ export function Dashboard({ host, now = currentTime }: { host: DashboardHost; no
     [accountName, shareStyle.account, avatar],
   );
   const yearShare = useMemo(() => {
-    const year = years[0];
+    const year = shareYears[0];
     if (!data || year === undefined) return null;
     const tier = tierBetween(data.orders, new Date(year, 0, 1), new Date(year, 11, 31));
-    const share = shareDataOf(data.orders.filter(o => monthOf(o)?.year === year), !stale, tier, year);
+    const share = shareDataOf(data.orders.filter(o => monthOf(o)?.year === year), tier, year);
     return share.orders > 0 ? { year, data: { ...share, account: shareAccount } } : null;
-  }, [data, years, stale, shareAccount]);
-  const canShare = phase === 'ready' && (yearShare !== null || orders.length > 0);
+  }, [data, shareYears, shareAccount]);
+  const rangeShare = useMemo(() => {
+    if (!data) return null;
+    const share = shareDataOf(orders, tierBetween(data.orders, range.start, range.end));
+    return share.orders > 0 ? { ...share, account: shareAccount } : null;
+  }, [data, orders, range, shareAccount]);
+  const canShare = phase === 'ready' && (yearShare !== null || rangeShare !== null);
   const [sharing, setSharing] = useState(false);
+  useEffect(() => {
+    if (!canShare) setSharing(false);
+  }, [canShare]);
   const sharedOnOpen = useRef(false);
   const [shareOnOpen, setShareOnOpen] = useState(host.shareOnOpen ?? false);
   useEffect(() => {
@@ -131,9 +139,9 @@ export function Dashboard({ host, now = currentTime }: { host: DashboardHost; no
     if (!sharing || !canShare) return null;
     const options: ShareOption[] = [];
     if (yearShare) options.push({ key: 'year', label: t('share.period.year', { year: yearShare.year }), data: yearShare.data });
-    if (orders.length > 0) options.push({ key: 'range', label: t('share.period.range'), data: { ...shareDataOf(orders, !stale, data ? tierBetween(data.orders, range.start, range.end) : null), account: shareAccount } });
+    if (rangeShare) options.push({ key: 'range', label: t('share.period.range'), data: rangeShare });
     return options;
-  }, [sharing, canShare, yearShare, orders, stale, data, range, shareAccount]);
+  }, [sharing, canShare, yearShare, rangeShare]);
   const context = useMemo(() => {
     if (!data) return null;
     const showOrders = (filter: OrdersFilter) => {

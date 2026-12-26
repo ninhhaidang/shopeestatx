@@ -112,7 +112,7 @@ export function ShareDialog({ options, hasAccount, style, onStyle, onClose }: { 
   const data = (options.find(o => o.key === period) ?? options[0]).data;
 
   useShareCanvas(canvas, data, template, ratio);
-  useEffect(() => {
+  useLayoutEffect(() => {
     copyGeneration.current++;
     setCopied(null);
     return () => { copyGeneration.current++; };

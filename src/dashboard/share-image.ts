@@ -22,9 +22,7 @@ export const SHARE_RATIOS: Record<ShareRatio, [number, number]> = {
 
 export interface ShareData {
   stats: Stats;
-  /** False when the cache predates refund/savings: those two figures are drawn as unknown. */
-  financialAvailable: boolean;
-  /** Net spend per month of the selected range, oldest first; drawn as a small bar strip on tall sizes. */
+  /** Net spend per month of the selected range, oldest first; empty when its delivery-date data is incomplete. */
   monthly: number[];
   /** Orders of the selected range, counted like the Số đơn tile; fills in for a figure with nothing to show. */
   orders: number;
@@ -56,19 +54,21 @@ function fit(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, size
 }
 
 /** What the image shows for these orders; `year` when they are exactly that year's. The tier needs the whole history. */
-export function shareDataOf(orders: Order[], financialAvailable: boolean, tier: Tier | null, year?: number): ShareData {
+export function shareDataOf(orders: Order[], tier: Tier | null, year?: number): ShareData {
   const overview = computeOverview(orders);
-  return { stats: overview.stats, financialAvailable, monthly: overview.monthly.map(m => m.total), orders: overview.orderCount, year, tier };
+  const datesComplete = overview.stats.coverage.dates.available === overview.stats.coverage.dates.total;
+  return { stats: overview.stats, monthly: datesComplete ? overview.monthly.map(m => m.total) : [], orders: overview.orderCount, year, tier };
 }
 
 /** Up to four figures worth showing off: a zero or unknown one is left out, and Số đơn takes its place. */
 function figures(data: ShareData): [string, string][] {
-  const { stats, financialAvailable, orders } = data;
+  const { stats, orders } = data;
+  const datesComplete = stats.coverage.dates.available === stats.coverage.dates.total;
   const all: [string, string | null][] = [
-    [t('stats.savings'), financialAvailable && stats.estimatedSavings > 0 ? formatCurrency(stats.estimatedSavings) : null],
-    [t('stats.refund'), financialAvailable && stats.refundTotal > 0 ? formatCurrency(stats.refundTotal) : null],
-    [t('stats.weekday'), stats.busiestWeekday === null ? null : t(`stats.weekday.${stats.busiestWeekday}`)],
-    [t('stats.streak'), stats.longestMonthStreak ? t('stats.streak.unit', { n: stats.longestMonthStreak }) : null],
+    [t('stats.savings'), stats.coverage.savings.available === stats.coverage.savings.total && stats.estimatedSavings > 0 ? formatCurrency(stats.estimatedSavings) : null],
+    [t('stats.refund'), stats.coverage.refund.available === stats.coverage.refund.total && stats.refundTotal > 0 ? formatCurrency(stats.refundTotal) : null],
+    [t('stats.weekday'), datesComplete && stats.busiestWeekday !== null ? t(`stats.weekday.${stats.busiestWeekday}`) : null],
+    [t('stats.streak'), datesComplete && stats.longestMonthStreak ? t('stats.streak.unit', { n: stats.longestMonthStreak }) : null],
     [t('dash.overview.orders'), orders > 0 ? t('popup.orders', { n: orders.toLocaleString('vi-VN') }) : null],
   ];
   return all.filter((figure): figure is [string, string] => figure[1] !== null).slice(0, 4);

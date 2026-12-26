@@ -26,14 +26,14 @@ const stats: Stats = {
 const monthly = [100_000, 0, 300_000];
 
 /** Canvas stand-in that records every string drawn; every other drawing call is accepted and ignored. */
-function draw(s: Stats, financialAvailable = true, template: ShareTemplate = 'label', ratio: ShareRatio = 'square', orders = 42, year?: number, tier: Tier | null = null, account: ShareAccount | null = null) {
+function draw(s: Stats, template: ShareTemplate = 'label', ratio: ShareRatio = 'square', orders = 42, year?: number, tier: Tier | null = null, account: ShareAccount | null = null) {
   const texts: string[] = [];
   const ctx = new Proxy({} as Record<string, unknown>, {
     get: (_, key) => (key === 'fillText' ? (text: string) => texts.push(text) : key === 'measureText' ? () => ({ width: 100 }) : () => ({ addColorStop: () => {} })),
     set: () => true,
   }) as unknown as CanvasRenderingContext2D;
   const canvas = { width: 0, height: 0, getContext: () => ctx } as unknown as HTMLCanvasElement;
-  drawShareImage(canvas, { stats: s, financialAvailable, monthly, orders, year, tier, account }, template, ratio);
+  drawShareImage(canvas, { stats: s, monthly, orders, year, tier, account }, template, ratio);
   return { canvas, texts };
 }
 
@@ -42,10 +42,10 @@ const combos = SHARE_TEMPLATES.flatMap(template => (Object.keys(SHARE_RATIOS) as
 
 describe('share image', () => {
   it.each([
-    ['zero', { ...stats, refundTotal: 0, estimatedSavings: 0 }, true],
-    ['unknown', stats, false],
-  ] as const)('leaves %s financial figures off the image and lets Số đơn take a place', (_, s, financialAvailable) => {
-    const drawn = draw(s, financialAvailable).texts.map(normalize);
+    ['zero', { ...stats, refundTotal: 0, estimatedSavings: 0 }],
+    ['incomplete', { ...stats, coverage: { ...stats.coverage, refund: { available: 1, total: 2 }, savings: { available: 0, total: 1 } } }],
+  ] as const)('leaves %s financial figures off the image and lets Số đơn take a place', (_, s) => {
+    const drawn = draw(s).texts.map(normalize);
     expect(drawn).not.toContain('Tiết kiệm ước tính');
     expect(drawn).not.toContain('Giá trị đơn hủy/trả');
     expect(drawn).not.toContain('0 ₫');
@@ -55,8 +55,18 @@ describe('share image', () => {
     expect(drawn).toHaveLength(12);
   });
 
+  it('leaves date-based figures off the image when the selected period has incomplete dates', () => {
+    const partial = { ...stats, coverage: { ...stats.coverage, dates: { available: 1, total: 2 } } };
+    const drawn = draw(partial).texts.map(normalize);
+    expect(drawn).toContain('Tiết kiệm ước tính');
+    expect(drawn).toContain('Giá trị đơn hủy/trả');
+    expect(drawn).not.toContain('Ngày hay nhận hàng');
+    expect(drawn).not.toContain('Chuỗi tháng liên tục');
+    expect(drawn).toContain('Số đơn');
+  });
+
   it.each(combos)('%s / %s draws the brand, the net spend hero and the four headline figures, and nothing else', (template, ratio) => {
-    const { texts, canvas } = draw(stats, true, template, ratio);
+    const { texts, canvas } = draw(stats, template, ratio);
     const drawn = texts.map(normalize);
 
     expect(drawn).toContain('ShopeeStatX');
@@ -79,12 +89,12 @@ describe('share image', () => {
   });
 
   it('draws only the hero when no figure has anything to show', () => {
-    const { texts } = draw({ ...stats, refundTotal: 0, estimatedSavings: 0, busiestWeekday: null, longestMonthStreak: 0 }, true, 'label', 'square', 0);
+    const { texts } = draw({ ...stats, refundTotal: 0, estimatedSavings: 0, busiestWeekday: null, longestMonthStreak: 0 }, 'label', 'square', 0);
     expect(texts.map(normalize)).toEqual(['ShopeeStatX', 'Chi tiêu Shopee của tôi', 'Chi tiêu ròng', '12.345.000 ₫', ...FOOTER]);
   });
 
   it('names the year on a year-end image', () => {
-    const { texts } = draw(stats, true, 'label', 'square', 42, 2026);
+    const { texts } = draw(stats, 'label', 'square', 42, 2026);
     expect(texts.slice(0, 3)).toEqual(['ShopeeStatX', 'Tổng kết Shopee 2026', 'Chi tiêu ròng năm 2026']);
     expect(texts).not.toContain('Chi tiêu Shopee của tôi');
   });
@@ -94,7 +104,7 @@ describe('share image', () => {
     ['gold', 'Vàng'],
     ['diamond', 'Kim Cương'],
   ] as const)('prints the %s tier badge in place of the title', (tier, name) => {
-    const { texts } = draw(stats, true, 'night', 'story', 42, 2026, tier);
+    const { texts } = draw(stats, 'night', 'story', 42, 2026, tier);
     expect(texts.slice(0, 3)).toEqual(['ShopeeStatX', `Thành viên ${name}`, 'Chi tiêu ròng năm 2026']);
   });
 
@@ -102,7 +112,7 @@ describe('share image', () => {
     ['the username', { name: 'minh.anh', avatar: false, image: null }, ['minh.anh']],
     ['the initial when the avatar picture is missing', { name: 'minh.anh', avatar: true, image: null }, ['M', 'minh.anh']],
   ] as const)('puts %s in place of the wordmark when the account is shown', (_, account, header) => {
-    const { texts } = draw(stats, true, 'sale', 'square', 42, 2026, null, account);
+    const { texts } = draw(stats, 'sale', 'square', 42, 2026, null, account);
     expect(texts.slice(0, header.length + 1)).toEqual([...header, 'Tổng kết Shopee 2026']);
     expect(texts).not.toContain('ShopeeStatX');
     expect(texts).toEqual(expect.arrayContaining(FOOTER));
@@ -115,7 +125,7 @@ describe('share image', () => {
       set: () => true,
     }) as unknown as CanvasRenderingContext2D;
     const canvas = { width: 0, height: 0, getContext: () => ctx } as unknown as HTMLCanvasElement;
-    drawShareImage(canvas, { stats, financialAvailable: true, monthly, orders: 1, tier: null }, 'cat', 'story', 0.12);
+    drawShareImage(canvas, { stats, monthly, orders: 1, tier: null }, 'cat', 'story', 0.12);
     expect([canvas.width, canvas.height]).toEqual([130, 230]);
     expect(texts).toContain('ShopeeStatX');
   });

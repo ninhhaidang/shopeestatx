@@ -177,12 +177,25 @@ describe('Popup', () => {
     expect(screen.queryByRole('button', { name: 'Mở dashboard (dữ liệu đã lưu)' })).not.toBeInTheDocument();
   });
 
+  it('keeps the saved dashboard available when cached history has no spend orders, but hides sharing', async () => {
+    const host = makeHost({ getCache: vi.fn().mockResolvedValue({ orders: 0, updatedAt: '2026-11-17T10:00:00Z' }) });
+    const { user } = renderSurface(<Popup host={host} />);
+
+    expect(await screen.findByRole('button', { name: 'Mở dashboard (dữ liệu đã lưu)' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Tạo ảnh khoe' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Mở dashboard (dữ liệu đã lưu)' }));
+    expect(host.openDashboard).toHaveBeenCalledWith();
+  });
+
   it('counts cached orders as the dashboard does and reads the cache time', async () => {
     const orders = [3, 3, 4, 12, 9, 7].map((statusCode, i) => ({ orderId: String(i), statusCode }));
     const get = vi.fn().mockResolvedValue({ [STORAGE_KEYS.STATS]: { orders, fetchedAt: 'old', cachedAt: '2026-11-17T10:00:00Z' } });
     vi.stubGlobal('chrome', { storage: { local: { get } } });
 
     expect(await chromeHost.getCache()).toEqual({ orders: 3, updatedAt: '2026-11-17T10:00:00Z' });
+
+    get.mockResolvedValue({ [STORAGE_KEYS.STATS]: { orders: [4, 12, 9].map((statusCode, i) => ({ orderId: String(i), statusCode })), fetchedAt: 'old' } });
+    expect(await chromeHost.getCache()).toEqual({ orders: 0, updatedAt: 'old' });
 
     get.mockResolvedValue({ [STORAGE_KEYS.STATS]: { orders: [], fetchedAt: 'x' } });
     expect(await chromeHost.getCache()).toBeNull();

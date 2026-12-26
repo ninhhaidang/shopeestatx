@@ -34,10 +34,12 @@ A Chrome extension that turns your **Shopee Vietnam** order history into spendin
 - **Overview** — net spend, order count, average order value; same-period month/year comparisons; original values for cancelled/returned orders and estimated savings; monthly chart and top shops.
 - **Analysis** — automatic insights, a monthly budget with warning threshold and month-end forecast, a daily heatmap, repeat shops and products.
 - **Orders** — search by order ID, product or shop; filter by date and status; open each order's details.
-- **Export** — Excel, CSV and Print/PDF of every filtered result; share images hide your account by default and can include an estimated Shopee Rewards tier.
+- **Export** — Excel, CSV and Print/PDF of every filtered result; share images hide your account by default, can include an estimated Shopee Rewards tier, offer only eligible periods, and include only complete figures from the chosen period.
 - Light/Dark themes and a layout that adapts to narrow widths.
 
 Cancelled, returned and unpaid orders are not counted as spending. The cancelled/returned figure is the original order value Shopee supplied, not a verified refund transaction. Older orders can lack individual details; the dashboard shows each metric's coverage so a gap in one field does not hide other figures.
+
+Share periods appear only when they contain an eligible spend order; an eligible 0 ₫ order still counts. An undated order can appear in an **All** range image but cannot create a year label. Each image includes only complete, non-zero optional figures from its own period, so gaps outside that period do not affect it.
 
 ## Get started
 

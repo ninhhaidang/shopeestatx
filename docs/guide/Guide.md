@@ -19,6 +19,8 @@ The **Time range** picker at the top applies to all three screens: quick choices
 - **Spend per month** chart with an average-month line; click a bar to view that month, or switch to the data table.
 - **Top shops**: click a shop to open its orders.
 - The share button creates a PNG with aggregate figures (no shop names, order IDs or product names); your Shopee account is hidden by default, and you can choose to add your username or avatar and username at the top.
+- The year card and image period picker only offer periods with at least one eligible spend order. When the selected range includes an undated order, it can still make an all-time image but does not create a year label.
+- Share images include only complete, non-zero optional figures from their own period. A missing figure is skipped and the next available one fills its place; missing fields outside the image's period do not affect it.
 - The estimated Shopee Rewards tier counts eligible delivered orders separately for January–June and July–December. Each tier requires both thresholds: Bạc (3 orders and 1,000,000 ₫), Vàng (20 and 5,000,000 ₫), or Kim Cương (75 and 15,000,000 ₫). The tier earned in one period sets the starting tier in the next; a tier only held from an earlier period does not carry forward again. Images show the highest tier held in their date range, so this estimate may differ from Shopee's actual tier.
 - Copy feedback applies to the image selected when you pressed **Copy image**. Changing the period, artwork, size, account display or source data clears pending feedback; copy again to put the current image on the clipboard. Hiding your account does not remove an earlier image from the clipboard.
 
