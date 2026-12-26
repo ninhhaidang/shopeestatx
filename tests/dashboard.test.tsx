@@ -471,6 +471,29 @@ describe('Tổng quan', () => {
     });
   });
 
+  it('consumes an unavailable share request before a later refresh brings in eligible orders', async () => {
+    const excluded = makeData([makeOrder(null, { statusCode: 4, subTotal: 0, refundAmount: 50000 })]);
+    const { user } = renderDashboard(makeHost({ loadCached: async () => excluded, launch: Promise.resolve('share') }));
+    await screen.findByTestId('net-spend');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Làm mới' }));
+    await screen.findByRole('button', { name: 'Tạo ảnh khoe' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('keeps a pending range copy valid when refocusing on the same day', async () => {
+    const { user } = renderSurface(<Dashboard host={makeHost()} now={() => new Date(NOW)} />);
+    const { promise, resolve } = Promise.withResolvers<void>();
+    shareImage.copyShareImage.mockReturnValueOnce(promise);
+    await user.click(await screen.findByRole('button', { name: 'Tạo ảnh khoe' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.click(dialog.getByRole('radio', { name: 'Khoảng đang chọn' }));
+    await user.click(dialog.getByRole('button', { name: 'Sao chép ảnh' }));
+    fireEvent.focus(window);
+    await act(async () => resolve());
+    expect(dialog.getByRole('status')).toHaveTextContent('Đã sao chép');
+  });
+
   it('does not show sharing or open its dialog for only excluded orders', async () => {
     const data = makeData([
       makeOrder('2026-10-10T10:00:00', { statusCode: 4, status: 'Đã hủy', subTotal: 0, refundAmount: 100_000 }),

@@ -40,7 +40,7 @@ function useCorsImage(src: string | undefined): HTMLImageElement | null {
       img.onload = null;
     };
   }, [src]);
-  return image;
+  return image?.src === src ? image : null;
 }
 const currentTime = () => new Date();
 
@@ -88,7 +88,9 @@ export function Dashboard({ host, now = currentTime }: { host: DashboardHost; no
       document.removeEventListener('visibilitychange', sync);
     };
   }, [now, data]);
-  const range = useMemo(() => resolveRange(selection, clock), [selection, clock]);
+  // Clock ticks update the timestamp, but do not change a selected period during the day.
+  const day = new Date(clock.getFullYear(), clock.getMonth(), clock.getDate()).getTime();
+  const range = useMemo(() => resolveRange(selection, new Date(day)), [selection, day]);
   const years = useMemo(() => (data ? orderYears(data.orders) : []), [data]);
   const shareYears = useMemo(() => (data ? orderYears(data.orders.filter(o => !isExcludedOrder(o))) : []), [data]);
   const orders = useMemo(() => (data ? filterByRange(data.orders, range) : []), [data, range]);
@@ -120,8 +122,8 @@ export function Dashboard({ host, now = currentTime }: { host: DashboardHost; no
   const canShare = phase === 'ready' && (yearShare !== null || rangeShare !== null);
   const [sharing, setSharing] = useState(false);
   useEffect(() => {
-    if (!canShare) setSharing(false);
-  }, [canShare]);
+    if (!canShare || orderData.decision) setSharing(false);
+  }, [canShare, orderData.decision]);
   const sharedOnOpen = useRef(false);
   const [shareOnOpen, setShareOnOpen] = useState(host.shareOnOpen ?? false);
   useEffect(() => {
@@ -131,10 +133,10 @@ export function Dashboard({ host, now = currentTime }: { host: DashboardHost; no
     return () => { live = false; };
   }, [host]);
   useEffect(() => {
-    if (!shareOnOpen || sharedOnOpen.current || !canShare) return;
+    if (!shareOnOpen || sharedOnOpen.current || phase === 'loading') return;
     sharedOnOpen.current = true;
-    setSharing(true);
-  }, [shareOnOpen, canShare]);
+    if (canShare) setSharing(true);
+  }, [shareOnOpen, canShare, phase]);
   const shareOptions = useMemo(() => {
     if (!sharing || !canShare) return null;
     const options: ShareOption[] = [];
