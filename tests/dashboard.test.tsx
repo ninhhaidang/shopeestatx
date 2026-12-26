@@ -520,6 +520,10 @@ describe('tải dữ liệu', () => {
         expect(await screen.findByTestId('net-spend')).toHaveTextContent(/450\.000/);
         await user.click(screen.getByRole('button', { name: 'Làm mới' }));
       }
+      const warning = within(await screen.findByRole('dialog', { name: 'Tài khoản Shopee khác' }));
+      expect(warning.queryByRole('button', { name: /hợp nhất/ })).toBeNull();
+      expect(stored).toBe(previous);
+      await user.click(warning.getByRole('button', { name: 'Thay thế lịch sử' }));
       if (hasOrders) {
         await waitFor(() => expect(hero()).toHaveTextContent(/150\.000/));
       } else {
@@ -538,6 +542,26 @@ describe('tải dữ liệu', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it.each(['close', 'merge', 'replace'] as const)('waits for a decision when identities are incomparable (%s)', async choice => {
+    const previous = makeData([makeOrder(null, { orderId: 'OLD' })], { user: { username: 'old', avatar: '', uid: '1' } });
+    const fresh = makeData([makeOrder(null, { orderId: 'NEW' })], { user: null });
+    const refresh = vi.fn<DashboardHost['refresh']>(async (_, __, decide) => {
+      const decision = await decide!({ reason: 'unknown', saved: 'old' });
+      if (decision === 'cancel') throw new Error('Cancelled');
+      return { data: decision === 'merge' ? makeData([...previous.orders, ...fresh.orders]) : fresh, added: 1 };
+    });
+    const { user } = renderDashboard(makeHost({ refresh, loadCached: async () => previous }));
+    await screen.findByTestId('net-spend');
+    await user.click(screen.getByRole('button', { name: 'Làm mới' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Chưa xác định được tài khoản' }));
+    expect(dialog.getByRole('button', { name: 'Huỷ' })).toBeVisible();
+    if (choice === 'close') await user.keyboard('{Escape}');
+    else await user.click(dialog.getByRole('button', { name: choice === 'merge' ? /hợp nhất/ : 'Thay thế lịch sử' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(hero()).toHaveTextContent(choice === 'merge' ? /200\.000/ : /100\.000/);
+    expect(screen.queryByTestId('account') !== null).toBe(choice === 'close');
   });
 
   it('explains when there are no orders yet and can fetch them', async () => {

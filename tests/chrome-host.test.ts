@@ -9,6 +9,16 @@ const profile = (username: string, ids: Partial<Pick<UserProfile, 'userId' | 'ui
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Chrome scan account isolation', () => {
+  it.each(['replace', 'merge'] as const)('retains missing orders on a same-account %s with textual ID', async mode => {
+    let stored = makeData([makeOrder(null, { orderId: 'old' })], { user: profile('before', { userId: 42 }) });
+    const fresh = makeData([makeOrder(null, { orderId: 'new' })], { user: profile('after', { userId: '42' }) });
+    installChrome(() => stored, value => { stored = value; }, fresh);
+    const ask = vi.fn();
+    await chromeHost.refresh(() => {}, mode, ask);
+    expect(ask).not.toHaveBeenCalled();
+    expect((await chromeHost.loadCached())?.orders.map(o => o.orderId)).toEqual(['new', 'old']);
+  });
+
   it.each([
     { label: 'same numeric ID with changed display name', cached: profile('Old name', { userId: 1 }), fresh: profile('New name', { userId: 1 }), keep: true },
     { label: 'different numeric IDs with identical names', cached: profile('Name', { userId: 1 }), fresh: profile('Name', { userId: 2 }), keep: false },
@@ -24,7 +34,11 @@ describe('Chrome scan account isolation', () => {
     const result = makeData([], { user: fresh });
     installChrome(() => stored, value => { stored = value; }, result);
 
-    const scan = await chromeHost.refresh(() => {}, 'merge');
+    const decide = vi.fn(async () => keep ? 'merge' as const : 'replace' as const);
+    const scan = await chromeHost.refresh(() => {}, 'merge', decide);
+    if (!keep) expect(decide).toHaveBeenCalledWith(expect.objectContaining({ reason: 'different' }));
+    else if (!fresh || (cached.userId && !fresh.userId)) expect(decide).toHaveBeenCalledWith(expect.objectContaining({ reason: 'unknown' }));
+    else expect(decide).not.toHaveBeenCalled();
 
     expect(scan.data.orders.map(o => o.orderId)).toEqual(keep ? ['CACHED'] : []);
     expect(scan.data.totalAmount).toBe(keep ? 450000 : 0);
@@ -32,11 +46,30 @@ describe('Chrome scan account isolation', () => {
     expect(stored.user).toEqual(fresh ?? cached);
   });
 
+  it.each(['merge', 'replace'] as const)('preserves history when a decision is cancelled or storage fails in %s', async mode => {
+    const previous = makeData([makeOrder(null, { orderId: 'OLD' })], { user: profile('saved') });
+    const fresh = makeData([makeOrder(null, { orderId: 'NEW' })], { user: null });
+    const persist = vi.fn(() => { throw new Error('Storage full'); });
+    installChrome(() => previous, persist, fresh);
+    await expect(chromeHost.refresh(() => {}, mode, async () => 'cancel')).rejects.toThrow(/huỷ/);
+    expect(persist).not.toHaveBeenCalled();
+    await expect(chromeHost.refresh(() => {}, mode, async () => 'replace')).rejects.toThrow('Storage full');
+    expect((await chromeHost.loadCached())?.orders.map(o => o.orderId)).toEqual(['OLD']);
+  });
+
+  it('never merges known different accounts, even if the caller requests it', async () => {
+    const previous = makeData([makeOrder(null)], { user: profile('A') });
+    const persist = vi.fn();
+    installChrome(() => previous, persist, makeData([], { user: profile('B') }));
+    await expect(chromeHost.refresh(() => {}, 'merge', async () => 'merge')).rejects.toThrow(/huỷ/);
+    expect(persist).not.toHaveBeenCalled();
+  });
+
   it('does not carry the previous profile or orders into a new analysis with no profile', async () => {
     let stored = makeData([makeOrder('2026-10-01T10:00:00')], { user: profile('previous') });
     installChrome(() => stored, value => { stored = value; }, makeData([], { user: null }));
 
-    await chromeHost.refresh(() => {}, 'replace');
+    await chromeHost.refresh(() => {}, 'replace', async () => 'replace');
 
     expect(stored.orders).toEqual([]);
     expect(stored.user).toBeUndefined();

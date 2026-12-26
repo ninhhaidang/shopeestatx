@@ -20,7 +20,7 @@ function getUserProfile() {
         return {
           userId: parsed.user.id,
           uid: parsed.user.uid,
-          username: parsed.user.name,
+          username: parsed.user.username || '',
           name: parsed.user.name,
           avatar: parsed.user.avatar || '',
           shopId: parsed.user.shop_id
@@ -38,7 +38,7 @@ function getUserProfile() {
     if (accountInfo) {
       const parsed = JSON.parse(accountInfo);
       return {
-        username: parsed?.username,
+        username: parsed?.username || '',
         avatar: parsed?.portrait ? `https://cf.shopee.vn/file/${parsed.portrait}` : ''
       };
     }
@@ -57,9 +57,9 @@ function assertSameAccount() {
   let changed = false;
   if (startingUser.userId != null && current.userId != null) {
     changed = String(startingUser.userId) !== String(current.userId);
-  } else if (startingUser.uid && current.uid) {
+  } else if (startingUser.uid != null && current.uid != null) {
     changed = String(startingUser.uid) !== String(current.uid);
-  } else if (startingUser.userId == null && !startingUser.uid && current.userId == null && !current.uid) {
+  } else if (startingUser.userId == null && startingUser.uid == null && current.userId == null && current.uid == null) {
     changed = Boolean(startingUser.username && current.username && startingUser.username !== current.username);
   }
   if (changed) throw new Error('Shopee account changed during collection. Please start a new scan.');

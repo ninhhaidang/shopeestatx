@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '../i18n/index.js';
 import type { OrderData } from '../types/index.js';
-import type { DashboardHost } from './host';
+import { CancelledScan, type AccountChoice, type AccountQuestion, type DashboardHost } from './host';
 
 /** No progress for this long: tell the user Shopee is slow. */
 const STALL_MS = 30_000;
@@ -9,6 +9,7 @@ const STALL_MS = 30_000;
 type Phase = 'loading' | 'empty' | 'error' | 'ready';
 
 export interface OrderDataState {
+  decision?: { question: AccountQuestion; choose: (choice: AccountChoice) => void };
   phase: Phase;
   /** Set once a load or scan has produced orders; kept while a background refresh runs. */
   data: OrderData | null;
@@ -54,7 +55,10 @@ export function useOrderData(host: DashboardHost): OrderDataState & { refresh: (
       const { data, added } = await host.refresh(count => {
         setState(s => ({ ...s, progress: count, stalled: false }));
         armStall();
-      }, background ? 'merge' : 'replace');
+      }, background ? 'merge' : 'replace', question => new Promise(resolve => {
+        clearTimeout(stallTimer.current);
+        setState(s => ({ ...s, stalled: false, decision: { question, choose: resolve } }));
+      }));
       dataRef.current = data;
       setState(s => ({
         ...s,
@@ -63,7 +67,9 @@ export function useOrderData(host: DashboardHost): OrderDataState & { refresh: (
         notice: background ? { kind: 'info', text: added > 0 ? t('dash.added', { n: added }) : t('dash.noneAdded') } : null,
       }));
     } catch (e) {
-      const notice = { kind: 'error' as const, text: t('dash.refreshError', { message: messageOf(e) }) };
+      const notice = e instanceof CancelledScan
+        ? { kind: 'info' as const, text: e.message }
+        : { kind: 'error' as const, text: t('dash.refreshError', { message: messageOf(e) }) };
       // A failed first scan still shows what an earlier scan saved, instead of a dead-end error.
       const saved = background ? null : await host.loadCached().catch(() => null);
       if (saved?.orders.length) dataRef.current = saved;
@@ -73,7 +79,7 @@ export function useOrderData(host: DashboardHost): OrderDataState & { refresh: (
     } finally {
       clearTimeout(stallTimer.current);
       busy.current = false;
-      setState(s => ({ ...s, refreshing: false, scanning: false, progress: null, stalled: false }));
+      setState(s => ({ ...s, decision: undefined, refreshing: false, scanning: false, progress: null, stalled: false }));
     }
   }, [host, armStall]);
 

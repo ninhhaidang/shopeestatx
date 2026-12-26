@@ -4,8 +4,8 @@ export type StatusCode = 0 | 3 | 4 | 7 | 8 | 9 | 12;
 export type SortDirection = 'asc' | 'desc';
 
 export interface UserProfile {
-  userId?: number;
-  uid?: string;
+  userId?: number | string;
+  uid?: string | number;
   username: string;
   name?: string;
   avatar: string;

@@ -2,11 +2,12 @@ import { getStorageKey, MESSAGE_SOURCE, SCAN_REQUEST, SHARE_REQUEST, STORAGE_KEY
 import { t } from '../i18n/index.js';
 import { mergeOrderData } from '../dashboard/merge.js';
 import type { OrderData } from '../types/index.js';
-import type { DashboardHost } from './host';
+import { CancelledScan, type DashboardHost } from './host';
 
 const SCAN_STATE = getStorageKey('scan-state');
 const CACHE_LOCK = getStorageKey('cache-write');
 interface ScanState {
+  revision?: string;
   sequence: number;
   epoch: number;
   committed: number;
@@ -38,13 +39,23 @@ async function scanShopee(tabId: number, scanId: string): Promise<OrderData> {
   });
 }
 
-/** Profile sources use different name fields; compare IDs only when both expose the same kind. */
-function accountsDiffer(cached: OrderData['user'], fresh: OrderData['user']): boolean {
-  if (!cached || !fresh) return false;
-  if (cached.userId != null && fresh.userId != null) return String(cached.userId) !== String(fresh.userId);
-  if (cached.uid && fresh.uid) return String(cached.uid) !== String(fresh.uid);
-  if (cached.userId != null || cached.uid || fresh.userId != null || fresh.uid) return false;
-  return Boolean(cached.username && fresh.username && cached.username !== fresh.username);
+function compareAccounts(saved: OrderData['user'], fresh: OrderData['user']) {
+  if (!saved || !fresh) return 'unknown';
+  for (const key of ['userId', 'uid'] as const) {
+    const a = String(saved[key] ?? '');
+    const b = String(fresh[key] ?? '');
+    if (a && b) return a === b ? 'same' : 'different';
+  }
+  if (saved.userId != null || saved.uid != null || fresh.userId != null || fresh.uid != null) return 'unknown';
+  if (!saved.username || !fresh.username) return 'unknown';
+  return saved.username === fresh.username ? 'same' : 'different';
+}
+
+async function readHistory() {
+  const stored = await chrome.storage.local.get([STORAGE_KEYS.STATS, SCAN_STATE]);
+  const state = { ...initialState(), ...(stored[SCAN_STATE] as ScanState | undefined) };
+  const cached = (stored[STORAGE_KEYS.STATS] as OrderData | undefined) ?? null;
+  return { state, cached };
 }
 
 const params = new URLSearchParams(window.location.search);
@@ -82,7 +93,7 @@ export const chromeHost: DashboardHost = {
     return cached ? mergeOrderData(null, cached, new Date(cached.cachedAt ?? cached.fetchedAt)).data : null;
   },
 
-  async refresh(onProgress, mode) {
+  async refresh(onProgress, mode, decide) {
     const scan = await navigator.locks.request(CACHE_LOCK, async () => {
       const stored = await chrome.storage.local.get([SCAN_STATE, STORAGE_KEYS.TAB_ID]);
       const tabId = stored[STORAGE_KEYS.TAB_ID] as number | undefined;
@@ -107,15 +118,29 @@ export const chromeHost: DashboardHost = {
     chrome.runtime.onMessage.addListener(listener);
     try {
       const fresh = await scanShopee(scan.tabId, scan.id);
+      active = false;
+      // A user may leave a question open. Never hold the cross-window write lock while waiting.
+      const before = await readHistory();
+      const relation = before.cached ? compareAccounts(before.cached.user, fresh.user) : 'same';
+      let replacing = false;
+      if (relation !== 'same') {
+        if (scan.epoch !== before.state.epoch || before.state.committed > scan.sequence) throw new Error(t('dash.error.superseded'));
+        const choice = await decide?.({
+          reason: relation,
+          saved: before.cached?.user?.username || before.cached?.user?.name,
+          scanned: fresh.user?.username || fresh.user?.name,
+        });
+        if (choice === 'replace') replacing = true;
+        else if (choice !== 'merge' || relation !== 'unknown') throw new CancelledScan(t('account.cancelled'));
+      }
       return await navigator.locks.request(CACHE_LOCK, async () => {
-        const stored = await chrome.storage.local.get([STORAGE_KEYS.STATS, SCAN_STATE]);
-        const state = { ...initialState(), ...(stored[SCAN_STATE] as ScanState | undefined) };
-        if (state.epoch !== scan.epoch || scan.sequence < state.accountSequence) throw new Error(t('dash.error.superseded'));
-        const cached = (stored[STORAGE_KEYS.STATS] as OrderData | undefined) ?? null;
-        const accountChanged = accountsDiffer(cached?.user, fresh.user);
-        const replacing = mode === 'replace' || accountChanged;
-        // A replacement drops the per-order versions, so a newer commit can only be protected by rejecting it.
-        if (replacing && state.committed > scan.sequence) throw new Error(t('dash.error.superseded'));
+        const { state, cached } = await readHistory();
+        if (state.epoch !== scan.epoch || scan.sequence < state.accountSequence ||
+            (relation !== 'same' && before.state.revision !== state.revision) ||
+            (relation === 'same' && cached && compareAccounts(cached.user, fresh.user) !== 'same') ||
+            ((mode === 'replace' || replacing) && state.committed > scan.sequence)) {
+          throw new Error(t('dash.error.superseded'));
+        }
         const versions = new Map(replacing ? [] : state.versions);
         const current = new Map(cached?.orders.map(o => [String(o.orderId), o]));
         const orders = fresh.orders.map(o => {
@@ -132,7 +157,8 @@ export const chromeHost: DashboardHost = {
           [STORAGE_KEYS.STATS]: merged.data,
           [SCAN_STATE]: {
             ...state,
-            accountSequence: accountChanged || mode === 'replace' ? scan.sequence : state.accountSequence,
+            revision: scan.id,
+            accountSequence: replacing ? scan.sequence : state.accountSequence,
             committed: Math.max(state.committed, scan.sequence),
             versions: [...versions],
           } satisfies ScanState,

@@ -169,6 +169,12 @@ describe('content script order collection', () => {
     expect(result.data.orders[0]).toMatchObject({ deliveryDate: null, orderMonth: null, orderYear: null });
   });
 
+  it('does not infer a username from a display name', async () => {
+    const { result } = await collect([end], 200, key => key === 'mini-session' ? JSON.stringify({ user: { id: '42', name: 'Display' } }) : null);
+    expect(result.data.user).toMatchObject({ userId: '42', name: 'Display' });
+    expect(result.data.user.username).toBeFalsy();
+  });
+
   it('uses valid basic profile when mini-session JSON is malformed', async () => {
     const { result } = await collect([end], 200, key => key === 'mini-session' ? '{' : JSON.stringify({ username: 'fallback', portrait: 'portrait' }));
     expect(result.data.user).toMatchObject({ username: 'fallback', avatar: 'https://cf.shopee.vn/file/portrait' });

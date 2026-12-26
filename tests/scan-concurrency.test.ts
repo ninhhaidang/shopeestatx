@@ -45,7 +45,7 @@ function install(initial: OrderData) {
       stored[STORAGE_KEYS.TAB_ID] = tabId;
       const ready = deferred<void>();
       started.set(tabId, ready);
-      const result = chromeHost.refresh(onProgress, mode);
+      const result = chromeHost.refresh(onProgress, mode, async () => 'replace');
       await ready.promise;
       return { result, finish: (data: OrderData) => scans.get(tabId)!.resolve([{ result: { success: true, data } }]) };
     },

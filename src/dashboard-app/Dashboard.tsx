@@ -10,6 +10,7 @@ import { Button } from '../ui/components/Button';
 import { Logo } from '../ui/components/Logo';
 import { StateMessage } from '../ui/components/StateMessage';
 import { ThemeToggle } from '../ui/components/ThemeToggle';
+import { AccountDecisionDialog } from './AccountDecisionDialog';
 import { AccountChip } from './AccountChip';
 import { DashboardContext, type OrdersFilter } from './context';
 import type { DashboardHost } from './host';
@@ -242,7 +243,8 @@ export function Dashboard({ host, now = currentTime }: { host: DashboardHost; no
           ))}
         </main>
       </Tabs>
-      {shareOptions && <ShareDialog options={shareOptions} hasAccount={accountName !== ''} style={shareStyle} onStyle={setShareStyle} onClose={() => setSharing(false)} />}
+      {orderData.decision && <AccountDecisionDialog {...orderData.decision} />}
+      {shareOptions && !orderData.decision && <ShareDialog options={shareOptions} hasAccount={accountName !== ''} style={shareStyle} onStyle={setShareStyle} onClose={() => setSharing(false)} />}
     </div>
   );
 }
