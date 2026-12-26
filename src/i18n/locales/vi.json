@@ -291,6 +291,7 @@
   "dash.empty.message": "Mở Shopee, đăng nhập rồi lấy dữ liệu để xem thống kê chi tiêu của bạn.",
   "dash.empty.action": "Lấy dữ liệu",
   "dash.error.title": "Không lấy được dữ liệu",
+  "dash.error.startup": "Không thể mở dashboard. Hãy đóng rồi mở lại bảng điều khiển.",
   "dash.error.retry": "Thử lại",
   "dash.error.noResponse": "Không nhận được dữ liệu từ Shopee",
   "dash.error.generic": "Có lỗi xảy ra khi lấy dữ liệu",
