@@ -1,4 +1,4 @@
-import { getActiveDomainUrl, getStorageKey, LAUNCH_REQUEST_PREFIX, MESSAGE_SOURCE, STORAGE_KEYS } from '../config.js';
+import { isShopeeTab, type LaunchRequest, getStorageKey, LAUNCH_REQUEST_PREFIX, MESSAGE_SOURCE, STORAGE_KEYS } from '../config.js';
 import { t } from '../i18n/index.js';
 import { mergeOrderData } from '../dashboard/merge.js';
 import type { OrderData } from '../types/index.js';
@@ -78,11 +78,6 @@ async function readHistory() {
   return { state, cached };
 }
 
-interface LaunchRequest {
-  kind: 'scan' | 'share';
-  sourceTabId?: number;
-}
-
 const params = new URLSearchParams(window.location.search);
 const requested = params.get('request');
 const sourceValue = params.get('source');
@@ -91,7 +86,7 @@ let sourceTabId = Number.isInteger(initialSource) && initialSource! >= 0 ? initi
 
 function validLaunchRequest(value: unknown): value is LaunchRequest {
   if (!value || typeof value !== 'object') return false;
-  const request = value as Partial<LaunchRequest>;
+  const request = value as { kind?: string; sourceTabId?: number };
   return (request.kind === 'share' || request.kind === 'scan')
     && (request.kind !== 'scan' || (Number.isInteger(request.sourceTabId) && request.sourceTabId! >= 0));
 }
@@ -99,6 +94,7 @@ function validLaunchRequest(value: unknown): value is LaunchRequest {
 async function claimLaunchRequest(token: string): Promise<LaunchRequest | null> {
   const key = `${LAUNCH_REQUEST_PREFIX}${token}`;
   const claim = async () => {
+    let failed = false;
     for (const area of [chrome.storage.session, chrome.storage.local]) {
       if (!area) continue;
       try {
@@ -108,9 +104,12 @@ async function claimLaunchRequest(token: string): Promise<LaunchRequest | null> 
         await area.remove(key);
         return value;
       } catch {
-        // Try the other extension storage area if this one is unavailable.
+        failed = true;
+        // A launch is valid only if the one-time request was successfully consumed.
+        try { await area.remove(key); } catch { /* Storage is still unavailable. */ }
       }
     }
+    if (failed) throw new Error(t('dash.error.launch'));
     return null;
   };
   return typeof navigator.locks?.request === 'function'
@@ -118,36 +117,28 @@ async function claimLaunchRequest(token: string): Promise<LaunchRequest | null> 
     : claim();
 }
 
+function clearRequest() {
+  const query = sourceTabId === undefined ? '' : `?source=${sourceTabId}`;
+  history.replaceState(null, '', `${window.location.pathname}${query}${window.location.hash}`);
+}
+
+// Strip the one-time action immediately. The stored scan request owns the source on reload.
+if (requested) clearRequest();
 const launch = requested
   ? claimLaunchRequest(requested).then(request => {
-    if (request?.kind === 'scan') sourceTabId = request.sourceTabId;
+    if (request) {
+      sourceTabId = request.kind === 'scan' ? request.sourceTabId : undefined;
+      clearRequest();
+    }
     return request?.kind ?? null;
-  }).catch(() => null)
+  }).catch(() => 'failed' as const)
   : Promise.resolve(null);
-
-// Keep the pinned source on the URL for reloads and for the side-panel-to-tab transition;
-// remove only the one-time action token so reopening the panel cannot replay it.
-if (requested) {
-  const cleanParams = new URLSearchParams();
-  if (sourceTabId !== undefined) cleanParams.set('source', String(sourceTabId));
-  const query = cleanParams.toString();
-  history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
-}
-
-function isShopeeUrl(url: string | undefined): boolean {
-  try {
-    const parsed = new URL(url ?? '');
-    return parsed.protocol === 'https:' && parsed.hostname === getActiveDomainUrl();
-  } catch {
-    return false;
-  }
-}
 
 async function assertSourceTab(tabId: number | undefined): Promise<number> {
   if (tabId === undefined) throw new Error(t('dash.error.noTab'));
   try {
     const tab = await chrome.tabs.get(tabId);
-    if (!isShopeeUrl(tab.url)) throw new Error(t('dash.error.noTab'));
+    if (!isShopeeTab(tab.url)) throw new Error(t('dash.error.noTab'));
   } catch {
     throw new Error(t('dash.error.noTab'));
   }

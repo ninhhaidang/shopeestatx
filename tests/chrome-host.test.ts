@@ -163,6 +163,17 @@ describe('Chrome dashboard scan request', () => {
     expect(chrome.storage.session.remove).toHaveBeenCalledWith(key);
   });
 
+  it('reports a failed claim without replaying the launch after storage recovers', async () => {
+    const chrome = installChrome(() => makeData([]), () => {}, makeData([]));
+    await chrome.storage.session.set({ [`${LAUNCH_REQUEST_PREFIX}retry`]: { kind: 'share' } });
+    chrome.storage.session.remove.mockRejectedValueOnce(new Error('unavailable'));
+    const failed = await loadHost('?request=retry');
+    expect(await failed.launch).toBe('failed');
+    expect(window.location.search).toBe('');
+    expect(await (await loadHost('?request=retry')).launch).toBeNull();
+    expect(chrome.scripting.executeScript).not.toHaveBeenCalled();
+  });
+
   it('does not replay a claimed scan token on reload or panel reopen', async () => {
     const chrome = installChrome(() => makeData([]), () => {}, makeData([]));
     const key = `${LAUNCH_REQUEST_PREFIX}abc`;
@@ -229,6 +240,7 @@ describe('Chrome dashboard scan request', () => {
     const host = await loadHost('?request=scan');
 
     expect(await host.launch).toBe('scan');
+    expect(window.location.search).toBe('?source=11');
     await host.refresh(() => {});
 
     expect(targets).toEqual([11]);

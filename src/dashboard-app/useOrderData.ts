@@ -121,7 +121,12 @@ export function useOrderData(host: DashboardHost): OrderDataState & { refresh: (
         const data = await host.loadCached();
         if (!live || session.signal.aborted) return;
         dataRef.current = data?.orders.length ? data : null;
-        setState(s => ({ ...s, phase: dataRef.current ? 'ready' : 'empty', data: dataRef.current }));
+        setState(s => ({
+          ...s,
+          phase: dataRef.current ? 'ready' : 'empty',
+          data: dataRef.current,
+          notice: launch === 'failed' ? { kind: 'error', text: t('dash.error.launch') } : null,
+        }));
       } catch (e) {
         if (live && !session.signal.aborted) setState(s => ({ ...s, phase: 'error', error: messageOf(e) }));
       }

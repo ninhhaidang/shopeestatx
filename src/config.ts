@@ -14,8 +14,13 @@ const DOMAIN = 'shopee.vn';
 
 // ============= URL Helpers =============
 
-export function getActiveDomainUrl(): string {
-  return DOMAIN;
+export function isShopeeTab(url: string | undefined): boolean {
+  try {
+    const parsed = new URL(url ?? '');
+    return parsed.protocol === 'https:' && parsed.hostname === DOMAIN;
+  } catch {
+    return false;
+  }
 }
 
 export function getOrderUrl(orderId: string): string {
@@ -45,6 +50,7 @@ export const STORAGE_KEYS = {
 } as const;
 
 /** Prefix for one-time popup-to-dashboard requests held in chrome.storage.session (or local as fallback). */
+export type LaunchRequest = { kind: 'scan'; sourceTabId: number } | { kind: 'share' };
 export const LAUNCH_REQUEST_PREFIX = getStorageKey('launch-');
 
 // ============= Message Configuration =============

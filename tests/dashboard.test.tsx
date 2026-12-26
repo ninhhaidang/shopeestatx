@@ -588,6 +588,14 @@ describe('tải dữ liệu', () => {
     expect(host.loadCached).not.toHaveBeenCalled();
   });
 
+  it('keeps history available with a retry message when a popup request cannot be claimed', async () => {
+    const host = makeHost({ launch: Promise.resolve('failed') });
+    renderDashboard(host);
+    await screen.findByTestId('net-spend');
+    expect(screen.getByText(/Không đọc được yêu cầu từ tiện ích/)).toBeVisible();
+    expect(host.refresh).not.toHaveBeenCalled();
+  });
+
   it('opens the share dialog from a claimed request without starting a scan', async () => {
     const host = makeHost({ launch: Promise.resolve('share') });
     renderDashboard(host);

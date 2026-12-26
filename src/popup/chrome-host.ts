@@ -1,4 +1,4 @@
-import { getActiveDomainUrl, getLoginUrl, LAUNCH_REQUEST_PREFIX, STORAGE_KEYS } from '../config.js';
+import { isShopeeTab, type LaunchRequest, getLoginUrl, LAUNCH_REQUEST_PREFIX, STORAGE_KEYS } from '../config.js';
 import { isExcludedOrder } from '../dashboard/order-status.js';
 import type { OrderData } from '../types/index.js';
 import type { PopupHost, PopupUser } from './host';
@@ -18,8 +18,6 @@ async function openView(path: string, source?: number) {
     await chrome.tabs.create({ url: chrome.runtime.getURL(path) });
   }
 }
-
-type LaunchRequest = { kind: 'scan'; sourceTabId: number } | { kind: 'share' };
 
 async function storeLaunchRequest(token: string, request: LaunchRequest): Promise<string> {
   const key = `${LAUNCH_REQUEST_PREFIX}${token}`;
@@ -48,15 +46,6 @@ async function removeLaunchRequest(key: string): Promise<void> {
     // No action remains open if Chrome rejects both launch routes.
   }
   await Promise.allSettled(removals);
-}
-
-function isShopeeTab(url: string | undefined): boolean {
-  try {
-    const parsed = new URL(url ?? '');
-    return parsed.protocol === 'https:' && parsed.hostname === getActiveDomainUrl();
-  } catch {
-    return false;
-  }
 }
 
 export const chromeHost: PopupHost = {

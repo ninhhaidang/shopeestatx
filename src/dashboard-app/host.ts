@@ -17,7 +17,7 @@ export interface DashboardHost {
   /** Legacy synchronous share flag for injected hosts and component tests. */
   readonly shareOnOpen?: boolean;
   /** Asynchronous one-time popup request, claimed from an extension-only channel. */
-  readonly launch?: Promise<'scan' | 'share' | null>;
+  readonly launch?: Promise<'scan' | 'share' | 'failed' | null>;
   /** Orders cached by the last scan, or null when there are none. */
   loadCached(): Promise<OrderData | null>;
   /**
