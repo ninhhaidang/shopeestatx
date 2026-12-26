@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "ShopeeStatX",
-  "description": "Theo dõi và phân tích toàn bộ lịch sử chi tiêu Shopee bằng biểu đồ trực quan. Không cần tài khoản, dữ liệu không rời máy.",
-  "version": "3.6.1",
+  "description": "Phân tích chi tiêu Shopee Việt Nam ngay trong Chrome. Xem biểu đồ, theo dõi ngân sách và xuất đơn hàng theo bộ lọc.",
+  "version": "3.6.2",
   "minimum_chrome_version": "116",
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self';"

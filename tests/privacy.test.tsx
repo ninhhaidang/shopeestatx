@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { screen } from '@testing-library/react';
 import { Privacy } from '../src/privacy/Privacy';
@@ -15,8 +16,8 @@ describe('Privacy', () => {
     renderSurface(<Privacy />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Chính sách bảo mật' })).toBeInTheDocument();
-    expect(screen.getByText(/Cập nhật lần cuối: 17\/11\/2026/)).toBeInTheDocument();
-    expect(screen.getByText('Privacy Policy / Politique de confidentialité')).toBeInTheDocument();
+    expect(screen.getByText(/Cập nhật lần cuối: 26\/12\/2026/)).toBeInTheDocument();
+    expect(screen.getByText('Privacy Policy')).toBeInTheDocument();
   });
 
   it('keeps all seven numbered sections in order', () => {
@@ -25,11 +26,11 @@ describe('Privacy', () => {
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     expect(headings).toEqual([
       '1. Tổng quan (Overview)',
-      '2. Dữ liệu được truy cập (Data Accessed)',
+      '2. Dữ liệu và mục đích sử dụng (Data and purpose)',
       '3. Quyền truy cập và lý do (Permissions)',
-      '4. Dữ liệu không được chia sẻ (No Data Sharing)',
-      '5. Lưu trữ dữ liệu (Data Storage)',
-      '6. Tuyên bố miễn trừ (Disclaimer)',
+      '4. Xuất và chia sẻ dữ liệu (Exports and sharing)',
+      '5. Lưu trữ, thay thế và xoá (Storage and deletion)',
+      '6. Tính độc lập (Independence)',
       '7. Liên hệ (Contact)',
     ]);
   });
@@ -39,15 +40,46 @@ describe('Privacy', () => {
 
     const terms = screen.getAllByRole('term');
     expect(terms.map((dt) => dt.textContent)).toEqual(['activeTab', 'storage', 'scripting', 'sidePanel', 'https://shopee.vn/*']);
-    expect(terms[2].nextElementSibling).toHaveTextContent(/^Inject script vào tab Shopee/);
+    expect(terms[2].nextElementSibling).toHaveTextContent(/Chạy mã đóng gói sẵn trên tab Shopee/);
   });
 
-  it('states the no-sharing promise and the data-storage rules', () => {
+  it('explains account changes, uncertain identity and retention of exported copies', () => {
     renderSurface(<Privacy />);
+    const storage = screen.getByRole('region', { name: /Lưu trữ, thay thế/ });
+    expect(storage).toHaveTextContent('giữ các đơn cũ');
+    expect(storage).toHaveTextContent('chỉ thay thế lịch sử khi bạn xác nhận');
+    expect(storage).toHaveTextContent('Cùng tài khoản – hợp nhất');
+    expect(storage).toHaveTextContent('Huỷ hoặc đóng hộp thoại sẽ giữ nguyên lịch sử');
+    expect(storage).toHaveTextContent('tự xoá các tệp');
+  });
 
-    expect(screen.getByText(/Toàn bộ dữ liệu đơn hàng chỉ tồn tại trên máy của bạn/)).toBeInTheDocument();
-    expect(screen.getByText('Sử dụng analytics hay tracking')).toBeInTheDocument();
-    expect(screen.getByText('Gỡ cài đặt extension')).toBeInTheDocument();
+  it('describes the optional account on images and what happens to earlier copies', () => {
+    renderSurface(<Privacy />);
+    const sharing = screen.getByRole('region', { name: /Xuất và chia sẻ/ });
+    expect(sharing).toHaveTextContent('mặc định là «Ẩn»');
+    expect(sharing).toHaveTextContent('Ảnh và tên');
+    expect(sharing).toHaveTextContent('nhớ lựa chọn gần nhất');
+    expect(sharing).toHaveTextContent('không thay đổi ảnh đã lưu hoặc đã sao chép');
+    expect(sharing).toHaveTextContent('không tự đăng ảnh');
+  });
+
+  it('matches every policy section in the public Markdown, including the permission reasons', () => {
+    const policy = readFileSync('privacy.md', 'utf8').split('\n---\n')[0];
+    const sections = policy.split(/^## /m).slice(1);
+    renderSurface(<Privacy />);
+    const rendered = screen.getAllByRole('region');
+    expect(rendered).toHaveLength(sections.length);
+    for (const [index, section] of sections.entries()) {
+      const words = section
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+        .replace(/^\| --- .*$/gm, '')
+        .replace(/^- /gm, '')
+        .replace(/\*\*|^\*|\*$/gm, '')
+        .replace(/[`|\s]/g, '');
+      const copy = rendered[index].cloneNode(true) as HTMLElement;
+      copy.querySelector(':scope > [aria-hidden="true"]')?.remove();
+      expect(copy.textContent?.replace(/\s/g, '')).toBe(words);
+    }
   });
 
   it('links to the GitHub issues and profile', () => {

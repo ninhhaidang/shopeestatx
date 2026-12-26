@@ -53,7 +53,7 @@ Rescan if warned about older rounded identifiers. In Overview, inspect possible 
 
 - **Not working?** Make sure you are logged in and opened the popup on a `https://shopee.vn` tab (not a subdomain such as the seller centre). If progress stalls, reload the Shopee page and retry.
 - **Total does not match?** Cancelled, returned and unpaid orders are excluded; amounts include discounts and vouchers.
-- **Where is my data?** Only in your browser's `chrome.storage.local`. Nothing is sent anywhere.
+- **Where is my data?** Order history is stored in your Chrome profile. Copies you export, print or share remain under your control.
 
 ## Support
 

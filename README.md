@@ -50,7 +50,7 @@ Chi tiết xem [hướng dẫn sử dụng](docs/guide/Huong_dan.md).
 ## Quyền riêng tư
 
 - Dùng phiên đăng nhập Shopee sẵn có — không cần nhập mật khẩu, không có tài khoản ShopeeStatX.
-- Dữ liệu chỉ lưu trong `chrome.storage.local`; không máy chủ, không theo dõi, không telemetry.
+- Lịch sử được lưu trong hồ sơ Chrome. ShopeeStatX không gửi đơn hàng cho nhà phát triển hoặc công cụ theo dõi. Trình duyệt có thể tải ảnh đại diện từ Shopee.
 - Gỡ tiện ích là xóa toàn bộ dữ liệu đã lưu.
 
 Chi tiết trong **Chính sách bảo mật** ở popup của tiện ích.

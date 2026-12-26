@@ -52,7 +52,7 @@ See the [user guide](Guide.md) for details.
 ## Privacy
 
 - Uses your existing Shopee session — no password to enter, no ShopeeStatX account.
-- Data stays in `chrome.storage.local`; no server, no tracking, no telemetry.
+- Chrome stores order history locally. The developer receives no copy of your orders. Chrome may load your avatar from Shopee.
 - Uninstalling the extension deletes everything it stored.
 
 Details are in the **Privacy policy** linked from the extension popup.

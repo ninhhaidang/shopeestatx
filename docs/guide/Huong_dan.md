@@ -67,7 +67,7 @@ Nếu thấy cảnh báo mã cũ có thể bị làm tròn, hãy quét lại. Tr
 - Đơn đã hủy, trả hàng và chờ thanh toán không được tính; số tiền đã gồm giảm giá và voucher.
 
 ### Dữ liệu được lưu ở đâu?
-- Chỉ trong `chrome.storage.local` của trình duyệt bạn. Extension không gửi dữ liệu đi đâu. Xem **Chính sách bảo mật** trong popup.
+- Lịch sử được lưu trong hồ sơ Chrome của bạn. Khi gỡ tiện ích, bạn cần tự xoá các tệp đã xuất và các bản sao đã chia sẻ. Xem **Chính sách bảo mật** trong popup.
 
 ---
 
