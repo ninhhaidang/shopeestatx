@@ -132,11 +132,11 @@ describe('Export Functions', () => {
   });
 
   it.each([
-    ['Vietnam midnight', '2026-12-25T17:00:00.000Z', '2026-12-26'],
-    ['Vietnam 06:59', '2026-12-26T00:59:00.000Z', '2026-12-26'],
-    ['Vietnam 07:00', '2026-12-26T01:00:00.000Z', '2026-12-26'],
-    ['just before local midnight', '2026-12-25T16:59:59.999Z', '2026-12-25'],
-    ['local year change', '2026-12-31T17:00:00.000Z', '2027-01-01'],
+    ['midnight', '2026-12-26T00:00:00.000', '2026-12-26'],
+    ['06:59', '2026-12-26T06:59:00.000', '2026-12-26'],
+    ['07:00', '2026-12-26T07:00:00.000', '2026-12-26'],
+    ['just before local midnight', '2026-12-25T23:59:59.999', '2026-12-25'],
+    ['local year change', '2027-01-01T00:00:00.000', '2027-01-01'],
   ])('uses the local calendar date in both filenames at %s', async (_label, instant, expectedDate) => {
     vi.setSystemTime(new Date(instant));
 

@@ -21,7 +21,7 @@ Context-aware notices reused across dashboard tabs. Components delegate actions 
 
 - Empty-range action invokes context `resetRange`.
 - Rescan action invokes context `refresh`, which can scan Shopee through the selected dashboard host.
-- None of the notices read storage or fetches orders directly.
+- These notices delegate storage and network access to the host.
 
 ## Verification
 
