@@ -953,7 +953,7 @@ describe('tải dữ liệu', () => {
         expect(await screen.findByTestId('net-spend')).toHaveTextContent(/450\.000/);
         await user.click(screen.getByRole('button', { name: 'Làm mới' }));
       }
-      const warning = within(await screen.findByRole('dialog', { name: 'Tài khoản Shopee khác' }));
+      const warning = within(await screen.findByRole('alertdialog', { name: 'Tài khoản Shopee khác' }));
       expect(warning.queryByRole('button', { name: /hợp nhất/ })).toBeNull();
       expect(stored).toBe(previous);
       await user.click(warning.getByRole('button', { name: 'Thay thế lịch sử' }));
@@ -989,11 +989,11 @@ describe('tải dữ liệu', () => {
     const { user } = renderDashboard(makeHost({ refresh, loadCached: async () => previous }));
     await screen.findByTestId('net-spend');
     await user.click(screen.getByRole('button', { name: 'Làm mới' }));
-    const dialog = within(await screen.findByRole('dialog', { name: 'Chưa xác định được tài khoản' }));
-    expect(dialog.getByRole('button', { name: 'Huỷ' })).toBeVisible();
+    const dialog = within(await screen.findByRole('alertdialog', { name: 'Chưa xác định được tài khoản' }));
+    expect(dialog.getByRole('button', { name: 'Huỷ' })).toHaveFocus();
     if (choice === 'close') await user.keyboard('{Escape}');
     else await user.click(dialog.getByRole('button', { name: choice === 'merge' ? /hợp nhất/ : 'Thay thế lịch sử' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect(hero()).toHaveTextContent(choice === 'merge' ? /200\.000/ : /100\.000/);
     expect(screen.queryByTestId('account') !== null).toBe(choice === 'close');
   });

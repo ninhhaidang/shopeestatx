@@ -44,7 +44,8 @@ function reconcile(cached: OrderData | null, fresh: OrderData, current: Map<stri
 }
 
 /**
- * Fresh orders win; cached orders the scan did not return are kept. `added` counts orders not seen before.
+ * Fresh rows win on exact ID matches. Keep unmatched rows in history, separating likely
+ * rounding collisions into pendingReview. `added` counts previously unseen IDs.
  */
 export function mergeOrderData(
   cached: OrderData | null,

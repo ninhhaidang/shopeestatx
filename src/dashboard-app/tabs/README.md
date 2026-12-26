@@ -22,7 +22,7 @@ Three dashboard screens consume shared global range/data context. Tab entry poin
 
 - All tab entry points render beneath `DashboardContext` and accept no props. Context supplies full history, range-filtered orders, resolved range, clock, refresh, and range reset.
 - Empty filtered orders show the shared range-reset notice.
-- Overview aggregates filtered orders; month/year comparisons use full history anchored to the range end. Cache schema/rescan checks inspect full history.
+- Overview aggregates filtered orders; month/year comparisons use full history anchored to the range end. Rescan prompts reflect missing fields relevant to the current range.
 - Order search, status/shop selection, and sorting operate within the global range before pagination. Exports and print include the entire matching sorted result set.
 - Analysis habits/products use filtered orders; insights/loyalty use full history; budget uses the current calendar month; heatmap uses its range-anchored window over full history.
 - Business calculations stay in `src/dashboard`; these views own presentation and interaction state.
