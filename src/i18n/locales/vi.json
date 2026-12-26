@@ -98,6 +98,7 @@
   "export.excel": "Excel (.xlsx)",
   "export.csv": "CSV (.csv)",
   "export.pdf": "In / PDF",
+  "export.noData": "Không có đơn hàng để xuất.",
   "orders.search": "Tìm kiếm đơn hàng",
   "orders.filter.status": "Lọc theo trạng thái",
   "orders.filter.shop": "Lọc theo shop",

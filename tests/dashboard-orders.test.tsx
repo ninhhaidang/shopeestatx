@@ -399,6 +399,65 @@ describe('Đơn hàng: xuất dữ liệu', () => {
     expect(document.getElementById('orders-print')).toBeNull();
   });
 
+  it('exports and prints the same complete result after combining search, status, shop and sorting', async () => {
+    const completeAlpha = Array.from({ length: 26 }, (_, index) => makeOrder('2026-10-02T10:00:00', {
+      orderId: `A${String(index + 1).padStart(2, '0')}`,
+      name: `Matched Alpha ${index + 1}`,
+      shopName: 'a - Alpha',
+      status: 'Hoàn thành',
+      statusCode: 3,
+      subTotal: (26 - index) * 1000,
+    }));
+    const cancelledAlpha = Array.from({ length: 4 }, (_, index) => makeOrder('2026-10-02T10:00:00', {
+      orderId: `C${String(index + 1).padStart(2, '0')}`,
+      name: `Matched Alpha cancelled ${index + 1}`,
+      shopName: 'a - Alpha',
+      status: 'Đã hủy',
+      statusCode: 4,
+      subTotal: 500_000,
+    }));
+    const completeBeta = Array.from({ length: 7 }, (_, index) => makeOrder('2026-10-02T10:00:00', {
+      orderId: `B${String(index + 1).padStart(2, '0')}`,
+      name: `Matched Beta ${index + 1}`,
+      shopName: 'b - Beta',
+      status: 'Hoàn thành',
+      statusCode: 3,
+      subTotal: 700_000,
+    }));
+    const data = makeData([...completeAlpha, ...cancelledAlpha, ...completeBeta], { cachedAt: NOW.toISOString() });
+    const { user } = await openOrders(data);
+    const expectedIds = Array.from({ length: 26 }, (_, index) => `A${String(26 - index).padStart(2, '0')}`);
+
+    await user.type(screen.getByRole('searchbox', { name: 'Tìm kiếm đơn hàng' }), 'matched');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Lọc theo shop' }), 'a - Alpha');
+    await user.click(screen.getByRole('button', { name: /^Hoàn thành/ }));
+    await user.click(within(screen.getByRole('columnheader', { name: /Tổng tiền/ })).getByRole('button'));
+    await user.click(screen.getByRole('button', { name: 'Trang 2' }));
+
+    await user.click(screen.getByRole('button', { name: 'Xuất dữ liệu' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'CSV (.csv)' }));
+    const csvLines = (await readBlob(downloads[0].blob!)).replace('\uFEFF', '').split('\n');
+    const csvIds = csvLines.slice(1).map(line => line.split(',')[1].slice(1, -1));
+    expect(csvIds).toEqual(expectedIds);
+
+    await user.click(screen.getByRole('button', { name: 'Xuất dữ liệu' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Excel (.xlsx)' }));
+    await vi.waitFor(() => expect(downloads).toHaveLength(2));
+    const excelIds = expectedIds.map((_, index) => sheet.cells.get(`${index + 2},2`));
+    expect(excelIds).toEqual(expectedIds);
+
+    let printedIds: string[] = [];
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {
+      printedIds = [...document.querySelectorAll('#orders-print tbody tr')].map(row => row.cells[1].textContent ?? '');
+    });
+    await user.click(screen.getByRole('button', { name: 'Xuất dữ liệu' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'In / PDF' }));
+
+    expect(print).toHaveBeenCalledOnce();
+    expect(printedIds).toEqual(expectedIds);
+    expect(document.getElementById('orders-print')).toBeNull();
+  });
+
   it('disables export when nothing matches', async () => {
     const { user } = await openOrders();
     await user.type(screen.getByRole('searchbox', { name: 'Tìm kiếm đơn hàng' }), 'khong-co-gi');

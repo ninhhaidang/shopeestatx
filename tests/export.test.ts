@@ -48,6 +48,7 @@ describe('Export Functions', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
@@ -130,6 +131,24 @@ describe('Export Functions', () => {
     );
   });
 
+  it.each([
+    ['Vietnam midnight', '2026-12-25T17:00:00.000Z', '2026-12-26'],
+    ['Vietnam 06:59', '2026-12-26T00:59:00.000Z', '2026-12-26'],
+    ['Vietnam 07:00', '2026-12-26T01:00:00.000Z', '2026-12-26'],
+    ['just before local midnight', '2026-12-25T16:59:59.999Z', '2026-12-25'],
+    ['local year change', '2026-12-31T17:00:00.000Z', '2027-01-01'],
+  ])('uses the local calendar date in both filenames at %s', async (_label, instant, expectedDate) => {
+    vi.setSystemTime(new Date(instant));
+
+    exportToCSV([order]);
+    await exportToExcel([order]);
+
+    expect(downloads.map(download => download.filename)).toEqual([
+      `shopee-stats-${expectedDate}.csv`,
+      `shopee-stats-${expectedDate}.xlsx`,
+    ]);
+  });
+
   describe('exportToExcel', () => {
     it('preserves numeric cell values', async () => {
       const { default: ExcelJS } = await import('exceljs');
@@ -172,6 +191,7 @@ describe('Export Functions', () => {
 
     it('does not download an empty selection', async () => {
       await exportToExcel([]);
+      expect(window.alert).toHaveBeenCalledWith('Không có đơn hàng để xuất.');
       expect(window.alert).toHaveBeenCalledOnce();
       expect(downloads).toEqual([]);
       expect(blobs).toEqual([]);
