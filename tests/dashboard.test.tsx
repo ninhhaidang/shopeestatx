@@ -394,6 +394,20 @@ describe('Tổng quan', () => {
     expect(dialog.getByRole('radio', { name: 'Năm 2026' })).toBeChecked();
   });
 
+  it('uses the tier earned in the previous half-year on the year card', async () => {
+    const history = [
+      ...Array.from({ length: 25 }, () => makeOrder('2025-09-10T10:00:00', { subTotal: 280_000 })),
+      makeOrder('2026-01-15T10:00:00', { subTotal: 100_000 }),
+    ];
+    const data = makeData(history);
+    const { user } = renderDashboard(makeHost({ loadCached: vi.fn().mockResolvedValue(data) }));
+
+    const card = within(await screen.findByRole('region', { name: 'Tổng kết Shopee 2026 của bạn' }));
+    await user.click(card.getByRole('button', { name: 'Lưu ảnh' }));
+
+    expect(shareImage.downloadShareImage).toHaveBeenCalledWith(expect.objectContaining({ year: 2026, orders: 1, tier: 'gold' }), 'sale', 'square');
+  });
+
   it('remembers the artwork and size: the year card and the next dialog start there', async () => {
     const { user, unmount } = renderDashboard();
 

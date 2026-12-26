@@ -34,7 +34,7 @@ Tiện ích Chrome tổng hợp lịch sử mua hàng **Shopee Việt Nam** thà
 - **Tổng quan** — chi tiêu ròng, số đơn, giá trị trung bình; so sánh cùng kỳ tháng/năm; hoàn tiền và tiết kiệm ước tính; biểu đồ theo tháng và shop chi nhiều nhất.
 - **Phân tích** — nhận xét tự động, ngân sách tháng với ngưỡng cảnh báo và dự đoán cuối tháng, biểu đồ nhiệt theo ngày, shop và sản phẩm mua lại.
 - **Đơn hàng** — tìm theo mã đơn, sản phẩm, shop; lọc theo thời gian, trạng thái; xem chi tiết từng đơn.
-- **Xuất dữ liệu** — Excel, CSV, In/PDF theo toàn bộ kết quả đang lọc; ảnh chia sẻ mặc định ẩn tài khoản và chỉ hiện tên hoặc ảnh đại diện khi bạn chọn.
+- **Xuất dữ liệu** — Excel, CSV, In/PDF theo toàn bộ kết quả đang lọc; ảnh chia sẻ mặc định ẩn tài khoản và có thể kèm hạng Shopee Rewards ước tính.
 - Giao diện Sáng/Tối, thích ứng khổ hẹp.
 
 Đơn hủy, trả hàng và chờ thanh toán không tính vào chi tiêu.
