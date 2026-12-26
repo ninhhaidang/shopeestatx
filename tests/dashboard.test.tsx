@@ -50,6 +50,26 @@ beforeEach(() => {
 });
 
 describe('Tổng quan', () => {
+  it('warns about legacy precision and shows the retained old row only for review after a rescan', async () => {
+    const old = makeOrder('2025-01-10T10:00:00', { orderId: '123456789012345680', name: 'Bản lưu cũ' });
+    const current = { ...old, orderId: '123456789012345678', exactOrderId: true as const, name: 'Bản mới' };
+    const data = makeData([current], { pendingReview: [old] });
+    const { user } = renderDashboard(makeHost({
+      loadCached: async () => makeData([old]),
+      refresh: async () => ({ data, added: 1 }),
+    }));
+    expect(await screen.findByText(/mã đơn hàng cũ có thể đã bị làm tròn/i)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Làm mới' }));
+    await user.click(await screen.findByText('1 đơn chờ đối chiếu'));
+    expect(screen.getByText(old.orderId)).toBeVisible();
+    expect(screen.getByText(/Bản lưu cũ/)).toBeVisible();
+    expect(screen.queryByText(/có thể đã bị làm tròn/)).toBeNull();
+    expect(hero()).toHaveTextContent('100.000');
+    await user.click(screen.getByRole('tab', { name: 'Đơn hàng' }));
+    expect(screen.getByRole('link', { name: current.orderId })).toBeVisible();
+    expect(screen.queryByRole('link', { name: old.orderId })).toBeNull();
+  });
+
   it('leads with Chi tiêu ròng, the change against last month and the four metric tiles', async () => {
     renderDashboard();
 

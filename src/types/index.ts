@@ -44,6 +44,8 @@ export interface Order {
 export interface OrderData {
   user?: UserProfile | null;
   orders: Order[];
+  /** Unconfirmed legacy duplicates, retained separately from every aggregate. */
+  pendingReview?: Order[];
   totalCount: number;
   totalAmount: number;
   fetchedAt: string;

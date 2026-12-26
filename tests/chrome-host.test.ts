@@ -76,6 +76,48 @@ describe('Chrome scan account isolation', () => {
   });
 });
 
+describe('reconciling an older history after an exact scan', () => {
+  const user = profile('buyer', { userId: 42 });
+  const date = '2026-10-01T10:00:00';
+  const old = makeOrder(date, { orderId: '123456789012345680', shopId: '8' });
+  const recent = { ...old, orderId: '123456789012345678', exactOrderId: true as const };
+
+  it.each([
+    ['known exact long ID', { ...old, exactOrderId: true }, recent],
+    ['different seller', { ...old, shopId: '7' }, recent],
+    ['different amount', { ...old, subTotal: 50000 }, recent],
+    ['different delivery', { ...old, deliveryDate: '2026-10-01T10:00:01' }, recent],
+    ['no delivery evidence', { ...old, deliveryDate: null }, { ...recent, deliveryDate: null }],
+    ['text with leading zero', old, { ...recent, orderId: '0' + recent.orderId }],
+    ['same price alone', { ...old, shopId: undefined, shopName: 'other - Other' }, recent],
+  ] as const)('keeps both purchases with %s', async (_, previous, incoming) => {
+    let stored = makeData([previous], { user });
+    installChrome(() => stored, next => { stored = next; }, makeData([incoming], { user }));
+    await chromeHost.refresh(() => {}, 'merge');
+    expect((await chromeHost.loadCached())?.orders.map(o => o.orderId)).toEqual([incoming.orderId, previous.orderId]);
+    expect(stored.pendingReview ?? []).toEqual([]);
+  });
+
+  it('keeps a suspect old row for review without counting it twice after a reload or retry', async () => {
+    let stored = makeData([old], { user });
+    const fresh = makeData([recent], { user });
+    installChrome(() => stored, next => { stored = next; }, fresh);
+    for (const mode of ['replace', 'merge'] as const) {
+      await chromeHost.refresh(() => {}, mode);
+      const history = await chromeHost.loadCached();
+      expect(history?.orders).toEqual([recent]);
+      expect(history?.pendingReview).toEqual([old]);
+      expect(history?.totalCount).toBe(1);
+      expect(history?.totalAmount).toBe(100000);
+    }
+    fresh.orders.push({ ...old, exactOrderId: true });
+    await chromeHost.refresh(() => {}, 'merge');
+    expect(stored.orders).toHaveLength(2);
+    expect(stored.totalAmount).toBe(200000);
+    expect(stored.pendingReview ?? []).toEqual([]);
+  });
+});
+
 describe('Chrome dashboard scan request', () => {
   afterEach(() => {
     history.replaceState(null, '', '/');

@@ -11,6 +11,7 @@ import { Logo } from '../ui/components/Logo';
 import { StateMessage } from '../ui/components/StateMessage';
 import { ThemeToggle } from '../ui/components/ThemeToggle';
 import { AccountDecisionDialog } from './AccountDecisionDialog';
+import { HistoryReview } from './components/HistoryReview';
 import { AccountChip } from './AccountChip';
 import { DashboardContext, type OrdersFilter } from './context';
 import type { DashboardHost } from './host';
@@ -244,6 +245,7 @@ export function Dashboard({ host, now = currentTime }: { host: DashboardHost; no
           // relative: absolute children (sr-only labels) must be clipped here, or they stretch the page and add a 2nd scrollbar.
           className="relative col-span-full row-start-4 min-h-0 min-w-0 overflow-y-auto px-4 pb-8 pt-2 outline-none @3xl:row-start-3 @3xl:px-6 @6xl:row-start-2"
         >
+          {tab === 'overview' && data && <HistoryReview data={data} />}
           {TABS.map(def => (
             <TabsPanel key={def.id} value={def.id} className="mx-auto max-w-[104rem] outline-none">
               {content}

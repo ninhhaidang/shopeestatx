@@ -281,7 +281,7 @@ describe('content script order collection', () => {
     const fetch = vi.fn(async (_url: string, options: RequestInit) => {
       expect(options.signal).toBe(controller.signal);
       controller.abort();
-      return { ok: true, json: async () => ({ new_data: { next_offset: 20, order_or_checkout_data: [makeOrder()] } }) };
+      return { ok: true, text: async () => JSON.stringify({ new_data: { next_offset: 20, order_or_checkout_data: [makeOrder()] } }) };
     });
     const postMessage = vi.fn();
     const result = await runInNewContext(contentScript, {
