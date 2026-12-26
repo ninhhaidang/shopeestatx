@@ -15,9 +15,10 @@
 ## Invariants
 
 - All declarations stay inside the IIFE so repeated classic-script injections do not redeclare page-global lexical bindings.
+- A scan-specific abort signal stops collection after the account changes in another dashboard. A cancelled scan cannot publish a partial result.
 - Explicit cursors must be safe integers that advance, or `-1` for completion. Legacy pagination stops on an empty page.
 - HTTP errors, Shopee errors, invalid response lists, and detected account changes fail collection rather than return partial success. Account comparison uses shared stable IDs first; username comparison is only a fallback when neither profile has IDs.
-- Orders deduplicate by string order ID. Missing info cards or order cards are skipped.
+- The collector preserves the original digits of numeric order and shop IDs while parsing response text. Orders deduplicate by string order ID. Missing info cards or order cards are skipped.
 - Monetary source values divide by `100000`. Cancelled/returned order subtotals become zero; their original amount remains in `refundAmount`.
 - Split parcels contribute all item groups. Delivery time comes from positive tracking timestamps; cancelled orders have no delivery timestamp. `totalCount` sums product counts, not order count.
 

@@ -22,9 +22,10 @@ Endpoint: `/api/v4/order/get_all_order_and_checkout_list` (the only Shopee reque
 ## Collection and provenance
 
 - `new_data.next_offset` is authoritative, including short/empty intermediate pages and a nonempty final page with `-1`. Legacy responses without this field retain limit/offset pagination. Invalid or nonadvancing cursors fail rather than persist a partial snapshot as complete.
-- Order IDs and supplied shop IDs are normalized as strings. Repeated order IDs use the last occurrence in a scan, and money/product totals are recomputed from unique rows.
+- Read order and shop IDs from the original JSON token before numeric rounding. Preserve leading zeroes in strings. Only fresh rows with exact IDs have `exactOrderId`. The scrubbed samples do not establish whether long IDs arrive as numbers in production.
+- A same-account scan retains older unmatched rows. A legacy ID that could be the rounded form of a different fresh ID needs corroboration from seller, delivery instant and amount before moving to `pendingReview`. Keep that record for inspection outside all aggregates. A long ID alone is insufficient. Repeated order IDs use the last occurrence in a scan, and money/product totals are recomputed from unique rows.
 - A delivery date requires the supplied delivery/receipt tracking timestamp. Neither order-ID digits nor an arbitrary status `update_time` establish delivery. Missing dates stay null; old inferred cache dates require a fresh analysis rather than another heuristic.
-- Local account identity is captured before collection and checked during/after fetching. A detectable change rejects the scan without saving partial data. Missing/noncomparable identities are not proof of a change; undetectable transitions remain a limitation.
+- Local account identity is captured before collection and checked during/after fetching. A detectable change rejects the scan without saving partial data. Missing/noncomparable identities are not proof of a change; an inconclusive comparison against saved history requires an explicit choice. See [ADR-0004](adr/0004-one-history-per-profile.md).
 - Cache writes use an extension-origin Web Lock plus scan generations/order versions. A replacement fences older results and is itself rejected if a newer scan committed first; a slower merge preserves orders and newer per-order values already committed by another dashboard. The bridge forwards only scan-tagged progress; the host checks its tab and generation.
 
 ## Origin investigation (2026-10-25)
