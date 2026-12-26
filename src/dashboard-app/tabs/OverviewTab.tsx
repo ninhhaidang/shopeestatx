@@ -40,7 +40,9 @@ export function OverviewTab() {
   if (orders.length === 0) return <NoOrdersInRange />;
 
   const pickMonth = (i: number) => {
-    const { month, year } = series.points[i];
+    const point = series.points[i];
+    if (!point) return;
+    const { month, year } = point;
     // Picking the month already picked goes back to everything.
     if (selection.preset === 'month' && selection.month === month && selection.year === year) resetRange();
     else setSelection({ preset: 'month', year, month });

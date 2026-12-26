@@ -27,6 +27,7 @@ const TOP = 26;
 const BOTTOM = 46;
 const LEFT = 46;
 const RIGHT = 6;
+const monthKey = (point: MonthPoint) => `${point.year}/${point.month}`;
 
 /** A round axis top and step, giving three to five gridlines. */
 function axis(max: number): { top: number; step: number } {
@@ -47,7 +48,13 @@ export function MonthChart({ title, points, active, onSelect, formatValue, forma
   const wrap = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(760);
   const [height, setHeight] = useState(HEIGHT);
-  const [hover, setHover] = useState<number | null>(null);
+  const [hoveredMonth, setHoveredMonth] = useState<string | null>(null);
+  const hoverIndex = hoveredMonth === null ? -1 : points.findIndex(point => monthKey(point) === hoveredMonth);
+  const hover = hoverIndex < 0 ? null : hoverIndex;
+
+  useEffect(() => {
+    if (hoveredMonth !== null && !points.some(point => monthKey(point) === hoveredMonth)) setHoveredMonth(null);
+  }, [points, hoveredMonth]);
 
   useEffect(() => {
     const el = wrap.current;
@@ -89,12 +96,16 @@ export function MonthChart({ title, points, active, onSelect, formatValue, forma
   const baseline = TOP + plotH;
 
   const onKeyDown = (e: KeyboardEvent) => {
+    if (points.length === 0) {
+      setHoveredMonth(null);
+      return;
+    }
     const last = points.length - 1;
     const at = hover ?? last;
-    if (e.key === 'ArrowLeft') setHover(Math.max(0, at - 1));
-    else if (e.key === 'ArrowRight') setHover(Math.min(last, at + 1));
-    else if (e.key === 'Home') setHover(0);
-    else if (e.key === 'End') setHover(last);
+    if (e.key === 'ArrowLeft') setHoveredMonth(monthKey(points[Math.max(0, at - 1)]));
+    else if (e.key === 'ArrowRight') setHoveredMonth(monthKey(points[Math.min(last, at + 1)]));
+    else if (e.key === 'Home') setHoveredMonth(monthKey(points[0]));
+    else if (e.key === 'End') setHoveredMonth(monthKey(points[last]));
     else if ((e.key === 'Enter' || e.key === ' ') && hover !== null) onSelect(hover);
     else return;
     e.preventDefault();
@@ -109,8 +120,8 @@ export function MonthChart({ title, points, active, onSelect, formatValue, forma
       tabIndex={0}
       aria-label={t('dash.chart.keys', { title })}
       onKeyDown={onKeyDown}
-      onMouseLeave={() => setHover(null)}
-      onBlur={() => setHover(null)}
+      onMouseLeave={() => setHoveredMonth(null)}
+      onBlur={() => setHoveredMonth(null)}
       className="relative min-h-[340px] flex-1 rounded-lg"
     >
       {/* Absolute, so the drawing never props its container open: the container's own height drives it. */}
@@ -208,7 +219,7 @@ export function MonthChart({ title, points, active, onSelect, formatValue, forma
             height={plotH + BOTTOM}
             fill="transparent"
             className="cursor-pointer"
-            onMouseEnter={() => setHover(i)}
+            onMouseEnter={() => setHoveredMonth(monthKey(p))}
             onClick={() => onSelect(i)}
           />
         ))}

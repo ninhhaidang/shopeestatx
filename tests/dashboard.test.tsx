@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Dashboard } from '../src/dashboard-app/Dashboard';
 import type { DashboardHost } from '../src/dashboard-app/host';
@@ -180,6 +180,61 @@ describe('Tổng quan', () => {
 
     await user.click(bar('8/2025'));
     expect(hero()).toHaveTextContent(/1\.300\.000/);
+  });
+
+  it('ignores keyboard month selection when the chart has no dated orders', async () => {
+    const undated = makeData([makeOrder(null, { orderId: 'undated', status: 'Đang giao', statusCode: 8 })]);
+    const { user } = renderDashboard(makeHost({ loadCached: vi.fn().mockResolvedValue(undated) }));
+    await screen.findByRole('heading', { name: 'Chi tiêu theo tháng' });
+
+    const chart = screen.getByRole('group', { name: /Chi tiêu theo tháng\. Dùng phím mũi tên/ });
+    chart.focus();
+    await user.keyboard('{ArrowLeft}{ArrowRight}{Home}{End}{Enter}{Space}');
+
+    expect(screen.getByRole('combobox', { name: 'Khoảng thời gian' })).toHaveValue('all');
+    expect(chart.querySelectorAll('[data-month]')).toHaveLength(0);
+    expect(screen.queryByTestId('chart-tip')).not.toBeInTheDocument();
+  });
+
+  it('selects and reselects the only month with the keyboard', async () => {
+    const oneMonth = makeData([makeOrder('2026-09-10T10:00:00', { orderId: 'one-month', subTotal: 250_000 })]);
+    const { user } = renderDashboard(makeHost({ loadCached: vi.fn().mockResolvedValue(oneMonth) }));
+    await screen.findByRole('heading', { name: 'Chi tiêu theo tháng' });
+    const chart = screen.getByRole('group', { name: /Chi tiêu theo tháng\. Dùng phím mũi tên/ });
+    chart.focus();
+
+    await user.keyboard('{ArrowLeft}{Enter}');
+    expect(screen.getByRole('combobox', { name: 'Khoảng thời gian' })).toHaveValue('month');
+    expect(screen.getByRole('combobox', { name: 'Tháng' })).toHaveValue('9');
+    expect(screen.getByRole('combobox', { name: 'Năm' })).toHaveValue('2026');
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('combobox', { name: 'Khoảng thời gian' })).toHaveValue('all');
+  });
+
+  it('does not let a removed month target select the replacement at the same position', async () => {
+    const initial = makeData([
+      makeOrder('2026-09-10T10:00:00', { orderId: 'removed-month', subTotal: 100_000 }),
+      makeOrder('2026-10-10T10:00:00', { orderId: 'remaining-month', subTotal: 200_000 }),
+    ]);
+    const updated = makeData([makeOrder('2026-10-10T10:00:00', { orderId: 'remaining-month', subTotal: 200_000 })]);
+    const host = makeHost({
+      loadCached: vi.fn().mockResolvedValue(initial),
+      refresh: vi.fn().mockResolvedValue({ data: updated, added: 0 }),
+    });
+    const { user } = renderDashboard(host);
+    await screen.findByRole('heading', { name: 'Chi tiêu theo tháng' });
+    const chart = screen.getByRole('group', { name: /Chi tiêu theo tháng\. Dùng phím mũi tên/ });
+    chart.focus();
+    await user.keyboard('{Home}');
+    expect(screen.getByTestId('chart-tip')).toHaveTextContent('Tháng 9/2026');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Làm mới' }));
+    await waitFor(() => expect(screen.getByRole('img', { name: /1 cột/ })).toBeInTheDocument());
+    expect(chart).toHaveFocus();
+    await user.keyboard('{Enter}{Space}');
+
+    expect(screen.getByRole('combobox', { name: 'Khoảng thời gian' })).toHaveValue('all');
+    expect(screen.getByRole('img', { name: /1 cột/ })).toBeInTheDocument();
   });
 
   it('creates the share image from the aggregate stats of the selected range, in the chosen artwork and size', async () => {
