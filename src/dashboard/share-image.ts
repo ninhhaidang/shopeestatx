@@ -66,7 +66,7 @@ function figures(data: ShareData): [string, string][] {
   const datesComplete = stats.coverage.dates.available === stats.coverage.dates.total;
   const all: [string, string | null][] = [
     [t('stats.savings'), stats.coverage.savings.available === stats.coverage.savings.total && stats.estimatedSavings > 0 ? formatCurrency(stats.estimatedSavings) : null],
-    [t('stats.refund'), stats.coverage.refund.available === stats.coverage.refund.total && stats.refundTotal > 0 ? formatCurrency(stats.refundTotal) : null],
+    [t('share.refund'), stats.coverage.refund.available === stats.coverage.refund.total && stats.refundTotal > 0 ? formatCurrency(stats.refundTotal) : null],
     [t('stats.weekday'), datesComplete && stats.busiestWeekday !== null ? t(`stats.weekday.${stats.busiestWeekday}`) : null],
     [t('stats.streak'), datesComplete && stats.longestMonthStreak ? t('stats.streak.unit', { n: stats.longestMonthStreak }) : null],
     [t('dash.overview.orders'), orders > 0 ? t('popup.orders', { n: orders.toLocaleString('vi-VN') }) : null],

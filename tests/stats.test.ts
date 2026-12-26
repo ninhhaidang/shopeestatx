@@ -155,8 +155,8 @@ describe('computeStats: products', () => {
 });
 
 describe('needsRescan', () => {
-  it('flags a cache whose orders lack refundAmount', () => {
-    const old = makeOrder();
+  it('flags a cancelled order missing its original amount', () => {
+    const old = cancelled(0);
     delete old.refundAmount;
     expect(needsRescan([makeOrder(), old])).toBe(true);
   });

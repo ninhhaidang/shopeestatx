@@ -42,7 +42,7 @@ export function OverviewTab() {
         !(range.end && new Date(year, month - 1, 1) > range.end) && !(range.start && new Date(year, month, 0, 23, 59, 59, 999) < range.start)),
     };
   }, [data, range]);
-  const stale = needsRescan(data.orders);
+  const stale = needsRescan(orders);
 
   if (orders.length === 0) return <NoOrdersInRange />;
 
@@ -60,7 +60,14 @@ export function OverviewTab() {
   const tiles = [
     { label: t('dash.overview.orders'), value: overview.orderCount.toLocaleString('vi-VN') },
     { label: t('dash.overview.average'), value: shortMoney(overview.averageOrderValue) },
-    { label: t('stats.refund'), value: coveredMoney(stats.refundTotal, stats.coverage.refund), note: coverageNote(stats.coverage.refund) },
+    {
+      label: t('stats.refund'),
+      value: coveredMoney(stats.refundTotal, stats.coverage.refund),
+      note: [
+        stats.excludedCount ? t('stats.excluded', { count: stats.excludedCount }) : null,
+        coverageNote(stats.coverage.refund),
+      ].filter(Boolean).join(' · '),
+    },
     { label: t('stats.savings'), value: coveredMoney(stats.estimatedSavings, stats.coverage.savings), note: coverageNote(stats.coverage.savings) },
   ];
   const chartTitle = t('chart.spendingByMonth');

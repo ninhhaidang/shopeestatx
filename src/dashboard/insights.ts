@@ -4,7 +4,7 @@ import { formatCurrency, formatDate } from '../i18n/format.js';
 import { deliveryDateOf } from './delivery-date.js';
 import { shopDisplayName, shopIdentity } from './shop.js';
 import { localDateKey, monthOf } from './month.js';
-import { isExcludedOrder } from './order-status.js';
+import { isCancelledOrReturned, isExcludedOrder } from './order-status.js';
 import { monthChange } from './overview.js';
 
 export function generateInsights(allOrders: Order[], now: Date = new Date()): string[] {
@@ -69,7 +69,7 @@ export function generateInsights(allOrders: Order[], now: Date = new Date()): st
     insights.push(`Ngày ${formatDate(new Date(`${topDay[0]}T00:00:00`))} là ngày bạn chi nhiều nhất tháng này (${formatCurrency(topDay[1])}).`);
   }
 
-  const refundOrders = allOrders.filter(o => o.statusCode === 4 || o.statusCode === 12);
+  const refundOrders = allOrders.filter(isCancelledOrReturned);
   const knownRefundOrders = refundOrders.filter(o => o.refundAmount !== undefined);
   const originalValue = knownRefundOrders.reduce((s, o) => s + (o.refundAmount ?? 0), 0);
   if (refundOrders.length > 0) {

@@ -1,7 +1,7 @@
 // Pure spending statistics derived from cached orders (no DOM, no network)
 import type { Order } from '../types/index.js';
 import { deliveryDateOf } from './delivery-date.js';
-import { isExcludedOrder } from './order-status.js';
+import { isCancelledOrReturned, isExcludedOrder } from './order-status.js';
 
 export interface Stats {
   netSpend: number;
@@ -53,7 +53,7 @@ function longestStreak(monthIndexes: Set<number>): number {
 export function computeStats(orders: Order[]): Stats {
   const included = orders.filter(o => !isExcludedOrder(o));
   const excluded = orders.filter(isExcludedOrder);
-  const refundOrders = orders.filter(o => o.statusCode === 4 || o.statusCode === 12);
+  const refundOrders = orders.filter(isCancelledOrReturned);
 
   const netSpend = included.reduce((s, o) => s + o.subTotal, 0);
   const refundTotal = refundOrders.reduce((s, o) => s + (o.refundAmount ?? 0), 0);
@@ -116,7 +116,9 @@ export function computeStats(orders: Order[]): Stats {
   };
 }
 
-/** Any missing stats field needs a fresh analysis, including partially migrated caches. */
+/** Only suggest a rescan for fields used by this order’s metrics. */
 export function needsRescan(orders: Order[]): boolean {
-  return orders.some(o => o.refundAmount === undefined || o.itemsTotal === undefined || o.items === undefined);
+  return orders.some(o => isCancelledOrReturned(o)
+    ? o.refundAmount === undefined
+    : !isExcludedOrder(o) && (o.itemsTotal === undefined || o.items === undefined));
 }

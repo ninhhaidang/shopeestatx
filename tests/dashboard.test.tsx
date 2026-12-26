@@ -86,7 +86,7 @@ describe('Tổng quan', () => {
     expect(screen.getByTestId('year-change')).toHaveTextContent('Năm 2026, đến 24/10: 750.000 ₫ · ↑ 36,4% so với cùng kỳ năm 2025');
     expect(tile('Số đơn')).toHaveTextContent('4');
     expect(tile('Trung bình/đơn')).toHaveTextContent('325k');
-    expect(tile('Giá trị đơn hủy/trả')).toHaveTextContent('900k');
+    expect(tile('Hoàn tiền')).toHaveTextContent('900k');
     expect(tile('Tiết kiệm ước tính')).toHaveTextContent('50k');
   });
 
@@ -556,11 +556,24 @@ describe('Tổng quan', () => {
     const { user } = renderDashboard(host);
 
     expect(await screen.findByText(/Một số đơn trong lịch sử thiếu dữ liệu chi tiết/)).toBeInTheDocument();
-    expect(tile('Giá trị đơn hủy/trả')).toHaveTextContent('—');
+    expect(tile('Hoàn tiền')).toHaveTextContent('—');
     expect(tile('Tiết kiệm ước tính')).toHaveTextContent('—');
 
     await user.click(screen.getByRole('button', { name: 'Phân tích lại' }));
     expect(host.refresh).toHaveBeenCalledOnce();
+  });
+
+  it('does not prompt for missing fields outside the selected range', async () => {
+    const data = makeData([
+      makeOrder('2025-09-10', { items: undefined, itemsTotal: undefined }),
+      makeOrder('2026-09-10', { refundAmount: undefined }),
+    ]);
+    const { user } = renderDashboard(makeHost({ loadCached: async () => data }));
+    await screen.findByTestId('net-spend');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Khoảng thời gian' }), 'thisYear');
+    expect(screen.queryByRole('button', { name: 'Phân tích lại' })).toBeNull();
+    await user.click(screen.getByRole('tab', { name: 'Phân tích' }));
+    expect(screen.queryByRole('button', { name: 'Phân tích lại' })).toBeNull();
   });
 
   it('shows available figures with independent coverage for the selected range', async () => {
@@ -583,15 +596,16 @@ describe('Tổng quan', () => {
 
     await screen.findByTestId('net-spend');
     expect(screen.getByTestId('net-spend')).toHaveTextContent('9.000.000');
-    expect(tile('Giá trị đơn hủy/trả')).toHaveTextContent('800k');
-    expect(tile('Giá trị đơn hủy/trả')).toHaveTextContent('8/10');
+    expect(tile('Hoàn tiền')).toHaveTextContent('800k');
+    expect(tile('Hoàn tiền')).toHaveTextContent('11 đơn bị loại');
+    expect(tile('Hoàn tiền')).toHaveTextContent('8/10');
     expect(tile('Tiết kiệm ước tính')).toHaveTextContent('1,6 tr');
     expect(tile('Tiết kiệm ước tính')).toHaveTextContent('80/90');
     expect(screen.getByText(/Một số đơn trong lịch sử thiếu dữ liệu chi tiết/)).toBeInTheDocument();
 
     await user.selectOptions(screen.getByRole('combobox', { name: 'Khoảng thời gian' }), 'thisMonth');
-    expect(tile('Giá trị đơn hủy/trả')).toHaveTextContent('0');
-    expect(tile('Giá trị đơn hủy/trả')).not.toHaveTextContent('8/10');
+    expect(tile('Hoàn tiền')).toHaveTextContent('0');
+    expect(tile('Hoàn tiền')).not.toHaveTextContent('8/10');
     expect(tile('Tiết kiệm ước tính')).toHaveTextContent('80/90');
 
     await user.click(screen.getByRole('tab', { name: 'Phân tích' }));
@@ -607,8 +621,8 @@ describe('Tổng quan', () => {
     const { user, unmount } = renderDashboard(makeHost({ loadCached: vi.fn().mockResolvedValue(makeData([unknownRefund, unknownProducts])) }));
 
     await screen.findByTestId('net-spend');
-    expect(tile('Giá trị đơn hủy/trả')).toHaveTextContent('—');
-    expect(tile('Giá trị đơn hủy/trả')).toHaveTextContent('0/1');
+    expect(tile('Hoàn tiền')).toHaveTextContent('—');
+    expect(tile('Hoàn tiền')).toHaveTextContent('0/1');
     expect(tile('Tiết kiệm ước tính')).toHaveTextContent('—');
     expect(tile('Tiết kiệm ước tính')).toHaveTextContent('0/1');
     await user.click(screen.getByRole('tab', { name: 'Phân tích' }));
@@ -656,7 +670,7 @@ describe('khoảng ngày toàn cục', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Khoảng thời gian' }), 'Tháng này');
     expect(hero()).toHaveTextContent(/450\.000/);
     expect(tile('Số đơn')).toHaveTextContent('1');
-    expect(tile('Giá trị đơn hủy/trả')).toHaveTextContent('900k');
+    expect(tile('Hoàn tiền')).toHaveTextContent('900k');
   });
 
   it('says which calendar months the change compares, whatever the range total is', async () => {

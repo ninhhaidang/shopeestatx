@@ -92,7 +92,7 @@ function Products({ quantity, price, coverage, onSelect }: { quantity: ProductRo
 export function AnalysisTab() {
   const { data, orders, range, now, showOrders } = useDashboard();
   const stats = useMemo(() => computeStats(orders), [orders]);
-  const stale = needsRescan(data.orders);
+  const stale = needsRescan(orders);
 
   if (orders.length === 0) return <NoOrdersInRange />;
 
