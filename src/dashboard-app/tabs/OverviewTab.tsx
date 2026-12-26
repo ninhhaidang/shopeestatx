@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { computeOverview, monthChange, yearChange } from '../../dashboard/overview.js';
 import { rangeEnd } from '../../dashboard/range.js';
-import { needsRescan } from '../../dashboard/stats.js';
+import { needsRescan, type MetricCoverage } from '../../dashboard/stats.js';
 import { t } from '../../i18n/index.js';
 import { MonthChart, MonthMatrix, type MonthPoint } from '../../ui/components/MonthChart';
 import { RankList } from '../../ui/components/RankList';
@@ -14,6 +14,11 @@ import { money, shortMoney } from '../format';
 import { BragCard } from './overview/BragCard';
 import { ChangeLine } from './overview/ChangeLine';
 
+const coverageNote = ({ available, total }: MetricCoverage) =>
+  available < total ? t('stats.coverage', { available, total }) : undefined;
+const coveredMoney = (amount: number, coverage: MetricCoverage) =>
+  coverage.total > 0 && coverage.available === 0 ? t('stats.none') : shortMoney(amount);
+
 /** Tổng quan: Chi tiêu ròng with its comparisons and the year's share card, four figures, spend per month, top shops. */
 export function OverviewTab() {
   const { data, orders, range, selection, setSelection, resetRange, now, showOrders, yearShare, shareStyle, openShare } = useDashboard();
@@ -25,12 +30,14 @@ export function OverviewTab() {
   const yearDiff = useMemo(() => yearChange(data.orders, anchor), [data, anchor]);
   // The chart always shows the whole history, so a picked month keeps its neighbours for comparison.
   const series = useMemo(() => {
-    const points: MonthPoint[] = computeOverview(data.orders).monthly.map(m => {
+    const whole = computeOverview(data.orders);
+    const points: MonthPoint[] = whole.monthly.map(m => {
       const [month, year] = m.label.split('/').map(Number);
       return { month, year, total: m.total };
     });
     return {
       points,
+      dateCoverage: whole.stats.coverage.dates,
       active: points.map(({ month, year }) =>
         !(range.end && new Date(year, month - 1, 1) > range.end) && !(range.start && new Date(year, month, 0, 23, 59, 59, 999) < range.start)),
     };
@@ -49,13 +56,12 @@ export function OverviewTab() {
   };
 
   const { stats, topShops } = overview;
-  const none = t('stats.none');
   const topAmount = topShops[0]?.amount || 1;
   const tiles = [
     { label: t('dash.overview.orders'), value: overview.orderCount.toLocaleString('vi-VN') },
     { label: t('dash.overview.average'), value: shortMoney(overview.averageOrderValue) },
-    { label: t('stats.refund'), value: stale ? none : shortMoney(stats.refundTotal), note: stats.excludedCount ? t('stats.excluded', { count: stats.excludedCount }) : undefined },
-    { label: t('stats.savings'), value: stale ? none : shortMoney(stats.estimatedSavings) },
+    { label: t('stats.refund'), value: coveredMoney(stats.refundTotal, stats.coverage.refund), note: coverageNote(stats.coverage.refund) },
+    { label: t('stats.savings'), value: coveredMoney(stats.estimatedSavings, stats.coverage.savings), note: coverageNote(stats.coverage.savings) },
   ];
   const chartTitle = t('chart.spendingByMonth');
 
@@ -94,6 +100,7 @@ export function OverviewTab() {
           <div>
             <h2 className="text-base font-semibold">{chartTitle}</h2>
             <p className="text-xs text-muted">{t('dash.chart.hint')}</p>
+            {coverageNote(series.dateCoverage) && <p className="mt-1 text-xs text-muted">{coverageNote(series.dateCoverage)}</p>}
           </div>
           <SegmentedControl aria-label={t('dash.chart.view')} value={view} onValueChange={next => next && setView(next)} className={segments}>
             <SegmentedControlItem value="chart" className={segment}>{t('dash.chart.showChart')}</SegmentedControlItem>

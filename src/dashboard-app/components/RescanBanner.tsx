@@ -2,7 +2,7 @@ import { t } from '../../i18n/index.js';
 import { Button } from '../../ui/components/Button';
 import { useDashboard } from '../context';
 
-/** Warns that the cache predates the refund/savings fields and offers the re-scan that fills them in. */
+/** Shows that some order fields are unavailable and offers a fresh scan. */
 export function RescanBanner({ className = '' }: { className?: string }) {
   const { refresh } = useDashboard();
   return (

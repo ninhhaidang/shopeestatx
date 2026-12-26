@@ -86,7 +86,7 @@ describe('Tổng quan', () => {
     expect(screen.getByTestId('year-change')).toHaveTextContent('Năm 2026, đến 24/10: 750.000 ₫ · ↑ 36,4% so với cùng kỳ năm 2025');
     expect(tile('Số đơn')).toHaveTextContent('4');
     expect(tile('Trung bình/đơn')).toHaveTextContent('325k');
-    expect(tile('Hoàn tiền')).toHaveTextContent('900k');
+    expect(tile('Giá trị đơn hủy/trả')).toHaveTextContent('900k');
     expect(tile('Tiết kiệm ước tính')).toHaveTextContent('50k');
   });
 
@@ -467,17 +467,83 @@ describe('Tổng quan', () => {
     expect(await screen.findByRole('dialog', { name: 'Tạo ảnh khoe' })).toBeInTheDocument();
   });
 
-  it('shows "—" and a re-scan prompt for Hoàn tiền and Tiết kiệm when the cache predates them', async () => {
-    const stale = makeData([makeOrder('2026-10-02T10:00:00', { refundAmount: undefined })]);
+  it('shows only missing values and a re-scan prompt when older orders lack their source fields', async () => {
+    const stale = makeData([
+      makeOrder('2026-10-02T10:00:00', { statusCode: 4, subTotal: 0, refundAmount: undefined }),
+      makeOrder('2026-10-02T10:00:00', { itemsTotal: undefined, items: undefined }),
+    ]);
     const host = makeHost({ loadCached: vi.fn().mockResolvedValue(stale) });
     const { user } = renderDashboard(host);
 
-    expect(await screen.findByText(/Dữ liệu cũ chưa có số liệu hoàn tiền/)).toBeInTheDocument();
-    expect(tile('Hoàn tiền')).toHaveTextContent('—');
+    expect(await screen.findByText(/Một số đơn trong lịch sử thiếu dữ liệu chi tiết/)).toBeInTheDocument();
+    expect(tile('Giá trị đơn hủy/trả')).toHaveTextContent('—');
     expect(tile('Tiết kiệm ước tính')).toHaveTextContent('—');
 
     await user.click(screen.getByRole('button', { name: 'Phân tích lại' }));
     expect(host.refresh).toHaveBeenCalledOnce();
+  });
+
+  it('shows available figures with independent coverage for the selected range', async () => {
+    const cancelledOrders = Array.from({ length: 10 }, (_, i) => makeOrder('2026-09-10T10:00:00', {
+      statusCode: 4,
+      status: 'Đã hủy',
+      subTotal: 0,
+      refundAmount: i < 8 ? 100_000 : undefined,
+    }));
+    const completedOrders = Array.from({ length: 90 }, (_, i) => makeOrder('2026-10-10T10:00:00', {
+      itemsTotal: i < 80 ? 120_000 : undefined,
+      items: i < 75 ? [{ name: 'Túi vải', quantity: 1, unitPrice: 100_000 }] : undefined,
+    }));
+    const data = makeData([
+      ...cancelledOrders,
+      ...completedOrders,
+      makeOrder('2026-09-11T10:00:00', { statusCode: 9, subTotal: 0, refundAmount: undefined, itemsTotal: undefined, items: undefined }),
+    ]);
+    const { user } = renderDashboard(makeHost({ loadCached: vi.fn().mockResolvedValue(data) }));
+
+    await screen.findByTestId('net-spend');
+    expect(screen.getByTestId('net-spend')).toHaveTextContent('9.000.000');
+    expect(tile('Giá trị đơn hủy/trả')).toHaveTextContent('800k');
+    expect(tile('Giá trị đơn hủy/trả')).toHaveTextContent('8/10');
+    expect(tile('Tiết kiệm ước tính')).toHaveTextContent('1,6 tr');
+    expect(tile('Tiết kiệm ước tính')).toHaveTextContent('80/90');
+    expect(screen.getByText(/Một số đơn trong lịch sử thiếu dữ liệu chi tiết/)).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Khoảng thời gian' }), 'thisMonth');
+    expect(tile('Giá trị đơn hủy/trả')).toHaveTextContent('0');
+    expect(tile('Giá trị đơn hủy/trả')).not.toHaveTextContent('8/10');
+    expect(tile('Tiết kiệm ước tính')).toHaveTextContent('80/90');
+
+    await user.click(screen.getByRole('tab', { name: 'Phân tích' }));
+    expect(within(screen.getByRole('list', { name: 'Phân tích chi tiêu' })).getByText(/Giá trị gốc các đơn hủy\/trả có dữ liệu.*8\/10/)).toBeInTheDocument();
+    expect(screen.getByText(/75\/90/)).toBeInTheDocument();
+    expect(within(screen.getByRole('list', { name: 'Sản phẩm mua nhiều nhất' })).getByText(/Túi vải/)).toBeInTheDocument();
+    expect(within(screen.getByRole('list', { name: 'Sản phẩm mua nhiều nhất' })).getByText('x75')).toBeInTheDocument();
+  });
+
+  it('shows missing when every related value is unknown and keeps a known zero numeric', async () => {
+    const unknownRefund = makeOrder('2026-09-10T10:00:00', { statusCode: 4, subTotal: 0, refundAmount: undefined });
+    const unknownProducts = makeOrder('2026-10-10T10:00:00', { itemsTotal: undefined, items: undefined });
+    const { user, unmount } = renderDashboard(makeHost({ loadCached: vi.fn().mockResolvedValue(makeData([unknownRefund, unknownProducts])) }));
+
+    await screen.findByTestId('net-spend');
+    expect(tile('Giá trị đơn hủy/trả')).toHaveTextContent('—');
+    expect(tile('Giá trị đơn hủy/trả')).toHaveTextContent('0/1');
+    expect(tile('Tiết kiệm ước tính')).toHaveTextContent('—');
+    expect(tile('Tiết kiệm ước tính')).toHaveTextContent('0/1');
+    await user.click(screen.getByRole('tab', { name: 'Phân tích' }));
+    expect(screen.getByText('Thiếu dữ liệu')).toBeInTheDocument();
+
+    unmount();
+    renderDashboard(makeHost({ loadCached: vi.fn().mockResolvedValue(makeData([
+      makeOrder('2026-10-10T10:00:00', { itemsTotal: 100_000, subTotal: 100_000, items: [] }),
+    ])) }));
+    await screen.findByTestId('net-spend');
+    expect(tile('Tiết kiệm ước tính')).toHaveTextContent('0');
+    expect(tile('Tiết kiệm ước tính')).not.toHaveTextContent('0/1');
+    await user.click(screen.getByRole('tab', { name: 'Phân tích' }));
+    expect(screen.getByText('Chưa có dữ liệu sản phẩm.')).toBeInTheDocument();
+    expect(screen.queryByText('Thiếu dữ liệu')).not.toBeInTheDocument();
   });
 });
 
@@ -510,7 +576,7 @@ describe('khoảng ngày toàn cục', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Khoảng thời gian' }), 'Tháng này');
     expect(hero()).toHaveTextContent(/450\.000/);
     expect(tile('Số đơn')).toHaveTextContent('1');
-    expect(tile('Hoàn tiền')).toHaveTextContent('900k');
+    expect(tile('Giá trị đơn hủy/trả')).toHaveTextContent('900k');
   });
 
   it('says which calendar months the change compares, whatever the range total is', async () => {

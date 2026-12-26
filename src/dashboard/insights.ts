@@ -69,11 +69,14 @@ export function generateInsights(allOrders: Order[], now: Date = new Date()): st
     insights.push(`Ngày ${formatDate(new Date(`${topDay[0]}T00:00:00`))} là ngày bạn chi nhiều nhất tháng này (${formatCurrency(topDay[1])}).`);
   }
 
-  // The response gives original excluded value, not a verified refund or savings transaction.
-  const cancelled = allOrders.filter(isExcludedOrder);
-  const cancelledTotal = cancelled.reduce((s, o) => s + (o.refundAmount ?? 0), 0);
-  if (cancelledTotal > 0) {
-    insights.push(`Tổng giá trị các đơn bị hủy/trả hàng có dữ liệu là ${formatCurrency(cancelledTotal)}.`);
+  const refundOrders = allOrders.filter(o => o.statusCode === 4 || o.statusCode === 12);
+  const knownRefundOrders = refundOrders.filter(o => o.refundAmount !== undefined);
+  const originalValue = knownRefundOrders.reduce((s, o) => s + (o.refundAmount ?? 0), 0);
+  if (refundOrders.length > 0) {
+    const coverage = knownRefundOrders.length < refundOrders.length ? ` (${knownRefundOrders.length}/${refundOrders.length} đơn có dữ liệu)` : '';
+    insights.push(knownRefundOrders.length
+      ? `Giá trị gốc các đơn hủy/trả có dữ liệu là ${formatCurrency(originalValue)}${coverage}.`
+      : `Thiếu dữ liệu giá trị gốc đơn hủy/trả (0/${refundOrders.length} đơn có dữ liệu).`);
   }
 
   return insights.slice(0, 5);

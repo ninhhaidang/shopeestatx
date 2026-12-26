@@ -14,6 +14,17 @@ export interface Stats {
   dailySpendRate: number;
   topByQuantity: { name: string; quantity: number }[];
   priciest: { name: string; unitPrice: number }[];
+  coverage: {
+    refund: MetricCoverage;
+    savings: MetricCoverage;
+    products: MetricCoverage;
+    dates: MetricCoverage;
+  };
+}
+
+export interface MetricCoverage {
+  available: number;
+  total: number;
 }
 
 const LIST_LIMIT = 10;
@@ -42,11 +53,12 @@ function longestStreak(monthIndexes: Set<number>): number {
 export function computeStats(orders: Order[]): Stats {
   const included = orders.filter(o => !isExcludedOrder(o));
   const excluded = orders.filter(isExcludedOrder);
+  const refundOrders = orders.filter(o => o.statusCode === 4 || o.statusCode === 12);
 
   const netSpend = included.reduce((s, o) => s + o.subTotal, 0);
-  const refundTotal = excluded.reduce((s, o) => s + (o.refundAmount ?? 0), 0);
-  const estimatedSavings = included.reduce(
-    (s, o) => (o.itemsTotal === undefined ? s : s + Math.max(0, o.itemsTotal - o.subTotal)), 0);
+  const refundTotal = refundOrders.reduce((s, o) => s + (o.refundAmount ?? 0), 0);
+  const savingsOrders = included.filter((o): o is Order & { itemsTotal: number } => o.itemsTotal !== undefined);
+  const estimatedSavings = savingsOrders.reduce((s, o) => s + Math.max(0, o.itemsTotal - o.subTotal), 0);
 
   const weekdays = new Array<number>(7).fill(0);
   const hours = new Array<number>(24).fill(0);
@@ -54,9 +66,11 @@ export function computeStats(orders: Order[]): Stats {
   let first = Infinity;
   let last = -Infinity;
   let datedSpend = 0;
+  let datedOrders = 0;
   for (const o of included) {
     const d = deliveryDateOf(o);
     if (!d) continue;
+    datedOrders++;
     datedSpend += o.subTotal;
     weekdays[d.getDay()]++;
     hours[d.getHours()]++;
@@ -93,6 +107,12 @@ export function computeStats(orders: Order[]): Stats {
       .map(([name, unitPrice]) => ({ name, unitPrice }))
       .sort((a, b) => b.unitPrice - a.unitPrice || a.name.localeCompare(b.name))
       .slice(0, LIST_LIMIT),
+    coverage: {
+      refund: { available: refundOrders.filter(o => o.refundAmount !== undefined).length, total: refundOrders.length },
+      savings: { available: savingsOrders.length, total: included.length },
+      products: { available: included.filter(o => o.items !== undefined).length, total: included.length },
+      dates: { available: datedOrders, total: included.length },
+    },
   };
 }
 

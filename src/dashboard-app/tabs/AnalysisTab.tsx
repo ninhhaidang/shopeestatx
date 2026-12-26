@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { computeStats, needsRescan, type Stats } from '../../dashboard/stats.js';
+import { computeStats, needsRescan, type MetricCoverage, type Stats } from '../../dashboard/stats.js';
 import { t } from '../../i18n/index.js';
 import { NoOrdersInRange } from '../components/NoOrdersInRange';
 import { RescanBanner } from '../components/RescanBanner';
@@ -30,6 +30,7 @@ function Habits({ stats }: { stats: Stats }) {
     <section aria-labelledby="analysis-habits" className={`${card} flex min-w-0 flex-col @5xl:col-span-6 @7xl:col-span-2`}>
       <h3 id="analysis-habits" className="text-base font-semibold">{t('analysis.habits')}</h3>
       <p className="mb-3 text-xs text-muted">{t('stats.date.hint')}</p>
+      {stats.coverage.dates.available < stats.coverage.dates.total && <p className="mb-3 text-xs text-muted">{t('stats.coverage', { available: stats.coverage.dates.available, total: stats.coverage.dates.total })}</p>}
       <dl className="grid flex-1 grid-cols-2 gap-x-6 gap-y-4 @3xl:grid-cols-4 @7xl:auto-rows-fr @7xl:grid-cols-1 @7xl:gap-0 @7xl:divide-y @7xl:divide-line">
         {tiles.map(item => (
           <div key={item.label} className="@7xl:flex @7xl:items-center @7xl:justify-between @7xl:gap-4 @7xl:py-2">
@@ -48,7 +49,7 @@ interface ProductRows {
 }
 
 /** Most bought and priciest share one card: a switch picks the ranking, and it starts short. */
-function Products({ quantity, price, onSelect }: { quantity: ProductRows; price: ProductRows; onSelect: (name: string) => void }) {
+function Products({ quantity, price, coverage, onSelect }: { quantity: ProductRows; price: ProductRows; coverage: MetricCoverage; onSelect: (name: string) => void }) {
   const [by, setBy] = useState<'quantity' | 'price'>('quantity');
   const [all, setAll] = useState(false);
   const { title, rows } = by === 'quantity' ? quantity : price;
@@ -62,7 +63,7 @@ function Products({ quantity, price, onSelect }: { quantity: ProductRows; price:
         </SegmentedControl>
       </div>
       {rows.length === 0 ? (
-        <p className="text-sm text-muted">{t('analysis.noProducts')}</p>
+        <p className="text-sm text-muted">{coverage.total > 0 && coverage.available === 0 ? t('stats.missing') : t('analysis.noProducts')}</p>
       ) : (
         <>
           <RankList
@@ -78,6 +79,7 @@ function Products({ quantity, price, onSelect }: { quantity: ProductRows; price:
           )}
         </>
       )}
+      {coverage.available < coverage.total && <p className="mt-3 text-xs text-muted">{t('stats.coverage', { available: coverage.available, total: coverage.total })}</p>}
     </section>
   );
 }
@@ -104,13 +106,14 @@ export function AnalysisTab() {
       <Loyalty orders={data.orders} onSelect={shop => showOrders({ shop })} />
       <Products
         onSelect={name => showOrders({ search: name })}
+        coverage={stats.coverage.products}
         quantity={{
           title: t('stats.topQuantity'),
-          rows: stale ? [] : stats.topByQuantity.map(p => ({ name: p.name, value: t('stats.quantity.unit', { n: p.quantity }), share: p.quantity / (stats.topByQuantity[0]?.quantity || 1) })),
+          rows: stats.topByQuantity.map(p => ({ name: p.name, value: t('stats.quantity.unit', { n: p.quantity }), share: p.quantity / (stats.topByQuantity[0]?.quantity || 1) })),
         }}
         price={{
           title: t('stats.priciest'),
-          rows: stale ? [] : stats.priciest.map(p => ({ name: p.name, value: money(p.unitPrice), share: p.unitPrice / (stats.priciest[0]?.unitPrice || 1) })),
+          rows: stats.priciest.map(p => ({ name: p.name, value: money(p.unitPrice), share: p.unitPrice / (stats.priciest[0]?.unitPrice || 1) })),
         }}
       />
     </div>

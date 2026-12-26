@@ -16,6 +16,12 @@ const stats: Stats = {
   dailySpendRate: 40_000,
   topByQuantity: [{ name: 'Sản phẩm bí mật A', quantity: 9 }],
   priciest: [{ name: 'Sản phẩm bí mật B', unitPrice: 9_999_000 }],
+  coverage: {
+    refund: { available: 1, total: 1 },
+    savings: { available: 1, total: 1 },
+    products: { available: 1, total: 1 },
+    dates: { available: 1, total: 1 },
+  },
 };
 const monthly = [100_000, 0, 300_000];
 
@@ -41,7 +47,7 @@ describe('share image', () => {
   ] as const)('leaves %s financial figures off the image and lets Số đơn take a place', (_, s, financialAvailable) => {
     const drawn = draw(s, financialAvailable).texts.map(normalize);
     expect(drawn).not.toContain('Tiết kiệm ước tính');
-    expect(drawn).not.toContain('Hoàn tiền');
+    expect(drawn).not.toContain('Giá trị đơn hủy/trả');
     expect(drawn).not.toContain('0 ₫');
     expect(drawn).not.toContain('—');
     expect(drawn).toEqual(expect.arrayContaining(['Ngày hay nhận hàng', 'Chuỗi tháng liên tục', 'Số đơn', '42 đơn']));
@@ -59,7 +65,7 @@ describe('share image', () => {
     expect(drawn.some(text => text.includes('12.345.000'))).toBe(true);
     expect(drawn).toContain('Tiết kiệm ước tính');
     expect(drawn.some(text => text.includes('1.800.000'))).toBe(true);
-    expect(drawn).toContain('Hoàn tiền');
+    expect(drawn).toContain('Giá trị đơn hủy/trả');
     expect(drawn.some(text => text.includes('250.000'))).toBe(true);
     expect(drawn).toContain('Ngày hay nhận hàng');
     expect(drawn).toContain('Thứ 7');

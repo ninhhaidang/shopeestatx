@@ -25,13 +25,13 @@ Bộ chọn **Khoảng thời gian** ở đầu trang áp dụng cho cả ba mà
 ## 📊 Tổng quan
 
 - **Chi tiêu ròng**: tổng chi tiêu của các đơn hợp lệ, kèm mức tăng/giảm so với tháng trước và năm trước.
-- Bốn ô số liệu: **Số đơn**, **Trung bình/đơn**, **Hoàn tiền**, **Tiết kiệm ước tính**.
+- Bốn ô số liệu: **Số đơn**, **Trung bình/đơn**, **Giá trị đơn hủy/trả**, **Tiết kiệm ước tính**.
 - Biểu đồ **Chi tiêu theo tháng** với đường trung bình mỗi tháng; bấm một cột để xem riêng tháng đó, hoặc chọn **Bảng số liệu** để xem dạng bảng.
 - **Top shop**: bấm một shop để mở danh sách đơn của shop đó.
 
-> Đơn **đã hủy**, **trả hàng** và **chờ thanh toán** không tính vào chi tiêu. **Tiết kiệm ước tính** là tổng giá sản phẩm trừ số đã trả; Shopee không cho biết riêng voucher hay freeship (xem [docs/shopee-order-api.md](../shopee-order-api.md)).
+> Đơn **đã hủy**, **trả hàng** và **chờ thanh toán** không tính vào chi tiêu. **Giá trị đơn hủy/trả** là giá trị gốc Shopee cung cấp, không xác minh giao dịch hoàn tiền. **Tiết kiệm ước tính** cộng phần chênh lệch dương giữa tiền hàng và số đã trả trên từng đơn đủ dữ liệu; Shopee không cho biết riêng voucher hay freeship (xem [docs/shopee-order-api.md](../shopee-order-api.md)).
 
-Nếu thấy "—" ở **Hoàn tiền** hoặc **Tiết kiệm**, dữ liệu đã lưu từ phiên bản cũ: bấm **Phân tích lại** để cập nhật.
+Đơn cũ có thể thiếu từng trường dữ liệu. Chú thích cạnh chỉ số cho biết có dữ liệu trên bao nhiêu đơn liên quan; "—" nghĩa là có đơn liên quan nhưng chưa có giá trị dùng được, còn số 0 là giá trị đã biết. Thiếu dữ liệu ở một trường không che chỉ số khác hay xếp hạng sản phẩm có thể tính. Có thể bấm **Phân tích lại** để thử bổ sung dữ liệu; lời nhắc có thể còn nếu Shopee không trả lại chi tiết cũ.
 
 ## 📋 Đơn hàng
 

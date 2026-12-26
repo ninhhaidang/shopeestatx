@@ -31,7 +31,7 @@ Tiện ích Chrome tổng hợp lịch sử mua hàng **Shopee Việt Nam** thà
 
 ## Tính năng
 
-- **Tổng quan** — chi tiêu ròng, số đơn, giá trị trung bình; so sánh cùng kỳ tháng/năm; hoàn tiền và tiết kiệm ước tính; biểu đồ theo tháng và shop chi nhiều nhất.
+- **Tổng quan** — chi tiêu ròng, số đơn, giá trị trung bình; so sánh cùng kỳ tháng/năm; giá trị gốc đơn hủy/trả và tiết kiệm ước tính; biểu đồ theo tháng và shop chi nhiều nhất.
 - **Phân tích** — nhận xét tự động, ngân sách tháng với ngưỡng cảnh báo và dự đoán cuối tháng, biểu đồ nhiệt theo ngày, shop và sản phẩm mua lại.
 - **Đơn hàng** — tìm theo mã đơn, sản phẩm, shop; lọc theo thời gian, trạng thái; xem chi tiết từng đơn.
 - **Xuất dữ liệu** — Excel, CSV, In/PDF theo toàn bộ kết quả đang lọc; ảnh chia sẻ mặc định ẩn tài khoản và có thể kèm hạng Shopee Rewards ước tính.
@@ -60,7 +60,8 @@ Chi tiết trong **Chính sách bảo mật** ở popup của tiện ích.
 - Chỉ hỗ trợ `https://shopee.vn`, Chrome 116+.
 - Phụ thuộc dữ liệu Shopee trả về; thay đổi phía Shopee có thể làm việc lấy đơn thất bại.
 - Bộ lọc thời gian dùng ngày giao/nhận hàng, không phải ngày đặt.
-- Tiết kiệm và dự đoán cuối tháng là số ước tính.
+- Giá trị đơn hủy/trả là giá trị gốc được Shopee trả về, không xác minh giao dịch hoàn tiền. Tiết kiệm và dự đoán cuối tháng là số ước tính.
+- Lịch sử cũ có thể thiếu chi tiết từng đơn. Giao diện ghi số đơn có dữ liệu cạnh từng chỉ số; dữ liệu thiếu ở một trường không che số liệu khác.
 - Khi mở CSV bằng Excel, đặt cột mã đơn là Text để không bị làm tròn (XLSX không gặp vấn đề này).
 
 ## Phát triển

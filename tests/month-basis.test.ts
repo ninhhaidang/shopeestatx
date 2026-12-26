@@ -58,7 +58,8 @@ describe('one month basis: the delivery date', () => {
     expect(insights.find(s => s.startsWith('Ngày '))).toMatch(/Ngày 2\/10\/2026.*200\.000/);
     const excluded = insights.find(s => s.includes('70.000'));
     expect(excluded).toBeDefined();
-    expect(excluded).toMatch(/giá trị.*hủy\/trả hàng/i);
+    expect(excluded).toMatch(/giá trị gốc.*hủy\/trả/i);
+    expect(excluded).toContain('1/2 đơn có dữ liệu');
     expect(excluded).not.toMatch(/tiết kiệm|hoàn tiền/i);
   });
 
