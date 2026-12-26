@@ -2,6 +2,35 @@
 
 Danh sách này là mốc đối chiếu khi review hoặc viết yêu cầu «không bớt tính năng», mô tả giao diện sau redesign và phân biệt tính năng đang có với thay đổi được chủ ý chấp nhận.
 
+## Thay đổi đã chốt sau khi rà soát 3.6.0
+
+Đây là 13 quyết định **chưa triển khai**. Các mục từ «Popup» trở đi mô tả mốc đối chiếu của bản 3.6.0. Các số Q1–Q13 tương ứng với các câu hỏi đã chốt trong ba vòng thảo luận.
+
+### Dashboard và tab nguồn
+
+- **Q1 · Tab nguồn.** Mỗi dashboard mở từ «Bắt đầu phân tích» chỉ làm mới từ tab Shopee đã khởi tạo nó. Dashboard không tự chuyển sang tab Shopee khác.
+- **Q7 · Xem dữ liệu đã lưu.** Người dùng vẫn có thể xem, phân tích và xuất lịch sử đã lưu khi không có tab nguồn hoặc khi tab đó đã đóng. Lúc này, bấm «Làm mới» sẽ hiện hướng dẫn mở Shopee và chọn «Bắt đầu phân tích». Khi chuyển từ bảng bên sang toàn màn hình, dashboard giữ nguyên tab nguồn nếu có.
+- **Q2 · Shop thân thiết.** Nếu shop được chọn không có đơn trong khoảng hiện tại, chuyển khoảng thời gian về «Tất cả» và mở «Đơn hàng» với đúng shop đó. Danh sách và dữ liệu xuất đều phải giữ bộ lọc shop.
+
+### Đổi tài khoản
+
+- **Q6 · Một lịch sử đã lưu.** Mỗi hồ sơ trình duyệt chỉ lưu [lịch sử của một tài khoản Shopee](adr/0004-one-history-per-profile.md). Khi phát hiện tài khoản khác, tiện ích cảnh báo và chỉ thay thế lịch sử khi người dùng xác nhận.
+- **Q11 · Chưa xác định được tài khoản.** Nếu đã có lịch sử nhưng thiếu thông tin để so sánh tài khoản, tạm dừng cập nhật và cho người dùng chọn «Cùng tài khoản – hợp nhất», «Thay thế lịch sử» hoặc «Huỷ». Huỷ hoặc đóng hộp thoại giữ nguyên lịch sử. Nếu phát hiện tài khoản thay đổi ngay trong khi quét, bỏ kết quả của lượt quét đó.
+- **Q12 · Dashboard cũ.** Khi người dùng xác nhận chuyển từ tài khoản A sang B, các dashboard của A dừng quét và ẩn dữ liệu A. Hiện thông báo «Tài khoản đã thay đổi» kèm nút «Xem dữ liệu mới». Kết quả quét đến muộn từ A không được ghi đè lịch sử B.
+
+### Mã định danh và lịch sử cũ
+
+- **Q3 · Mã đơn hàng và mã shop.** Giữ nguyên từng chữ số ngay khi đọc phản hồi Shopee, dù mã được gửi dưới dạng số nguyên hay chuỗi. Phân biệt các mã khác nhau trước khi loại đơn trùng hoặc nhóm theo shop. Không phát sinh thêm yêu cầu tới Shopee.
+- **Q8 · Mã cũ có nguy cơ bị làm tròn.** Lịch sử cũ không ghi lại mã ban đầu là số hay chuỗi. Đánh dấu dữ liệu có nguy cơ sai và hướng dẫn quét lại. Giữ nguyên bản đã lưu cho đến khi quét thành công. Không tự suy đoán chữ số đã mất.
+- **Q4 · Quét lại cùng tài khoản.** Giữ các đơn cũ mà Shopee không trả về. Đơn thiếu thông tin bổ sung vẫn được tính vào Chi tiêu ròng nếu đủ điều kiện.
+- **Q13 · Đơn chờ đối chiếu.** Sau khi quét thành công cùng tài khoản, chỉ giữ riêng đơn cũ nếu mã nghi bị làm tròn không khớp chính xác với mã mới và có dấu hiệu trùng cụ thể. Tạm bỏ bản cũ khỏi thống kê, giữ bản mới theo quy tắc thông thường và báo số đơn chờ đối chiếu để người dùng kiểm tra. Mã dài hoặc đơn vắng mặt trong lần quét mới chưa đủ để kết luận có nguy cơ trùng.
+
+### Thống kê và ảnh chia sẻ
+
+- **Q9 · Độ đầy đủ của từng chỉ số.** Hoàn tiền, Tiết kiệm ước tính và thống kê sản phẩm dùng riêng các đơn đủ thông tin cho từng phép tính. Chỉ nơi nào thiếu dữ liệu mới hiện chú thích về phạm vi, ví dụ «Dựa trên 950/1.000 đơn có dữ liệu».
+- **Q10 · Chỉ số trên ảnh.** Kiểm tra độ đầy đủ trong đúng khoảng thời gian của ảnh. Nếu một chỉ số thiếu dữ liệu, bỏ qua chỉ số đó và chọn chỉ số đầy đủ tiếp theo trong danh sách ưu tiên. Người dùng vẫn có thể tạo ảnh với Chi tiêu ròng và Số đơn khi đủ điều kiện.
+- **Q5 · Hạng khởi điểm.** Mỗi nửa năm bắt đầu ở hạng đạt được từ các đơn đủ điều kiện của nửa năm liền trước. Giữ nguyên Bạc, Vàng hoặc Kim Cương nếu đạt mức tương ứng, dưới ngưỡng Bạc thì không hiện nhãn. Số đơn và mức chi tiêu tích luỹ tính lại từ 0. Hạng trên ảnh vẫn là ước tính. Xem [hướng dẫn Shopee Rewards](https://help.shopee.vn/portal/4/article/79254-%5BShopee-Rewards%5D-C%C3%A1c-c%C3%A2u-h%E1%BB%8Fi-th%C6%B0%E1%BB%9Dng-g%E1%BA%B7p-v%E1%BB%81-Ch%C6%B0%C6%A1ng-tr%C3%ACnh-Kh%C3%A1ch-h%C3%A0ng-th%C3%A2n-thi%E1%BA%BFt-Shopee-%28Shopee-Rewards%29) và [quy định duy trì hạng Bạc](https://shopee.vn/blog/thanh-vien-bac-shopee-la-gi/).
+
 ## Popup
 
 - Popup hiển thị lời chào cùng tên và ảnh đại diện khi có thông tin tài khoản, hoặc giới thiệu ngắn khi chưa có thông tin này.
