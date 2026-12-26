@@ -197,7 +197,7 @@ export const chromeHost: DashboardHost = {
     return cached ? mergeOrderData(null, cached, new Date(cached.cachedAt ?? cached.fetchedAt)).data : null;
   },
 
-  async refresh(onProgress, _mode, decide, signal) {
+  async refresh(onProgress, decide, signal) {
     const tabId = await assertSourceTab(sourceTabId);
     const scan = await navigator.locks.request(CACHE_LOCK, async () => {
       const stored = await chrome.storage.local.get(SCAN_STATE);

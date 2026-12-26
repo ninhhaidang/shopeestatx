@@ -19,13 +19,26 @@ async function loadHost(search = '') {
 }
 
 describe('Chrome scan account isolation', () => {
-  it.each(['replace', 'merge'] as const)('retains missing orders on a same-account %s with textual ID', async mode => {
+  it('preserves all 1,000 eligible orders when a rescan returns only 950 of them', async () => {
+    const user = profile('buyer', { userId: 42 });
+    const orders = Array.from({ length: 1000 }, (_, i) => makeOrder(null, { orderId: String(i), items: undefined }));
+    let stored = makeData(orders, { user });
+    const fresh = makeData(orders.slice(0, 950).map(o => ({ ...o, items: [], exactOrderId: true as const })), { user });
+    installChrome(() => stored, value => { stored = value; }, fresh);
+    const host = await loadHost('?source=123');
+    const result = await host.refresh(() => {});
+    expect(result.added).toBe(0);
+    expect((await host.loadCached())?.orders).toHaveLength(1000);
+    expect(stored.totalAmount).toBe(100_000_000);
+  });
+
+  it('retains missing orders on a same-account scan with textual ID', async () => {
     let stored = makeData([makeOrder(null, { orderId: 'old' })], { user: profile('before', { userId: 42 }) });
     const fresh = makeData([makeOrder(null, { orderId: 'new' })], { user: profile('after', { userId: '42' }) });
     installChrome(() => stored, value => { stored = value; }, fresh);
     const chromeHost = await loadHost('?source=123');
     const ask = vi.fn();
-    await chromeHost.refresh(() => {}, mode, ask);
+    await chromeHost.refresh(() => {}, ask);
     expect(ask).not.toHaveBeenCalled();
     expect((await chromeHost.loadCached())?.orders.map(o => o.orderId)).toEqual(['new', 'old']);
   });
@@ -47,7 +60,7 @@ describe('Chrome scan account isolation', () => {
     const chromeHost = await loadHost('?source=123');
 
     const decide = vi.fn(async () => keep ? 'merge' as const : 'replace' as const);
-    const scan = await chromeHost.refresh(() => {}, 'merge', decide);
+    const scan = await chromeHost.refresh(() => {}, decide);
     if (!keep) expect(decide).toHaveBeenCalledWith(expect.objectContaining({ reason: 'different' }));
     else if (!fresh || (cached.userId && !fresh.userId)) expect(decide).toHaveBeenCalledWith(expect.objectContaining({ reason: 'unknown' }));
     else expect(decide).not.toHaveBeenCalled();
@@ -58,15 +71,15 @@ describe('Chrome scan account isolation', () => {
     expect(stored.user).toEqual(fresh ?? cached);
   });
 
-  it.each(['merge', 'replace'] as const)('preserves history when a decision is cancelled or storage fails in %s', async mode => {
+  it('preserves history when a decision is cancelled or storage fails', async () => {
     const previous = makeData([makeOrder(null, { orderId: 'OLD' })], { user: profile('saved') });
     const fresh = makeData([makeOrder(null, { orderId: 'NEW' })], { user: null });
     const persist = vi.fn(() => { throw new Error('Storage full'); });
     installChrome(() => previous, persist, fresh);
     const chromeHost = await loadHost('?source=123');
-    await expect(chromeHost.refresh(() => {}, mode, async () => 'cancel')).rejects.toThrow(/huỷ/);
+    await expect(chromeHost.refresh(() => {}, async () => 'cancel')).rejects.toThrow(/huỷ/);
     expect(persist).not.toHaveBeenCalled();
-    await expect(chromeHost.refresh(() => {}, mode, async () => 'replace')).rejects.toThrow('Storage full');
+    await expect(chromeHost.refresh(() => {}, async () => 'replace')).rejects.toThrow('Storage full');
     expect((await chromeHost.loadCached())?.orders.map(o => o.orderId)).toEqual(['OLD']);
   });
 
@@ -75,7 +88,7 @@ describe('Chrome scan account isolation', () => {
     const persist = vi.fn();
     installChrome(() => previous, persist, makeData([], { user: profile('B') }));
     const chromeHost = await loadHost('?source=123');
-    await expect(chromeHost.refresh(() => {}, 'merge', async () => 'merge')).rejects.toThrow(/huỷ/);
+    await expect(chromeHost.refresh(() => {}, async () => 'merge')).rejects.toThrow(/huỷ/);
     expect(persist).not.toHaveBeenCalled();
   });
 
@@ -84,7 +97,7 @@ describe('Chrome scan account isolation', () => {
     installChrome(() => stored, value => { stored = value; }, makeData([], { user: null }));
     const chromeHost = await loadHost('?source=123');
 
-    await chromeHost.refresh(() => {}, 'replace', async () => 'replace');
+    await chromeHost.refresh(() => {}, async () => 'replace');
 
     expect(stored.orders).toEqual([]);
     expect(stored.user).toBeUndefined();
@@ -109,7 +122,7 @@ describe('reconciling an older history after an exact scan', () => {
     let stored = makeData([previous], { user });
     installChrome(() => stored, next => { stored = next; }, makeData([incoming], { user }));
     const chromeHost = await loadHost('?source=123');
-    await chromeHost.refresh(() => {}, 'merge');
+    await chromeHost.refresh(() => {});
     expect((await chromeHost.loadCached())?.orders.map(o => o.orderId)).toEqual([incoming.orderId, previous.orderId]);
     expect(stored.pendingReview ?? []).toEqual([]);
   });
@@ -119,8 +132,8 @@ describe('reconciling an older history after an exact scan', () => {
     const fresh = makeData([recent], { user });
     installChrome(() => stored, next => { stored = next; }, fresh);
     const chromeHost = await loadHost('?source=123');
-    for (const mode of ['replace', 'merge'] as const) {
-      await chromeHost.refresh(() => {}, mode);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await chromeHost.refresh(() => {});
       const history = await chromeHost.loadCached();
       expect(history?.orders).toEqual([recent]);
       expect(history?.pendingReview).toEqual([old]);
@@ -128,7 +141,7 @@ describe('reconciling an older history after an exact scan', () => {
       expect(history?.totalAmount).toBe(100000);
     }
     fresh.orders.push({ ...old, exactOrderId: true });
-    await chromeHost.refresh(() => {}, 'merge');
+    await chromeHost.refresh(() => {});
     expect(stored.orders).toHaveLength(2);
     expect(stored.totalAmount).toBe(200000);
     expect(stored.pendingReview ?? []).toEqual([]);
@@ -174,7 +187,7 @@ describe('Chrome dashboard scan request', () => {
     const chrome = installChrome(() => makeData([]), () => {}, makeData([]));
     const host = await loadHost();
 
-    await expect(host.refresh(() => {}, 'merge')).rejects.toThrow('Bắt đầu phân tích để kết nối lại');
+    await expect(host.refresh(() => {})).rejects.toThrow('Bắt đầu phân tích để kết nối lại');
     expect(chrome.tabs.get).not.toHaveBeenCalled();
     expect(chrome.scripting.executeScript).not.toHaveBeenCalled();
   });
@@ -185,7 +198,7 @@ describe('Chrome dashboard scan request', () => {
     const host = await loadHost('?source=11');
 
     expect(await host.loadCached()).toMatchObject(makeData([]));
-    await expect(host.refresh(() => {}, 'merge')).rejects.toThrow('Bắt đầu phân tích để kết nối lại');
+    await expect(host.refresh(() => {})).rejects.toThrow('Bắt đầu phân tích để kết nối lại');
     expect(chrome.scripting.executeScript).not.toHaveBeenCalled();
   });
 
@@ -198,9 +211,9 @@ describe('Chrome dashboard scan request', () => {
     });
 
     const first = await loadHost('?source=11');
-    await first.refresh(() => {}, 'replace');
+    await first.refresh(() => {});
     const second = await loadHost('?source=22');
-    await second.refresh(() => {}, 'replace');
+    await second.refresh(() => {});
 
     expect(targets).toEqual([11, 22]);
   });
@@ -216,7 +229,7 @@ describe('Chrome dashboard scan request', () => {
     const host = await loadHost('?request=scan');
 
     expect(await host.launch).toBe('scan');
-    await host.refresh(() => {}, 'replace');
+    await host.refresh(() => {});
 
     expect(targets).toEqual([11]);
   });
@@ -244,7 +257,7 @@ function installChrome(read: () => OrderData, persist: (data: OrderData) => void
       set: async (values: Record<string, unknown>) => { Object.assign(session, values); },
       remove: vi.fn(async (key: string) => { delete session[key]; }),
     }, local: {
-      get: async () => ({ ...metadata, [STORAGE_KEYS.STATS]: read(), [STORAGE_KEYS.TAB_ID]: 123 }),
+      get: async () => ({ ...metadata, [STORAGE_KEYS.STATS]: read(), 'shopeestatx-tabId': 123 }),
       set: async (value: Record<string, unknown>) => {
         Object.assign(metadata, value);
         if (STORAGE_KEYS.STATS in value) persist(value[STORAGE_KEYS.STATS] as OrderData);

@@ -41,7 +41,6 @@ export function getStorageKey(key: string): string {
 // Pre-defined storage keys for consistency
 export const STORAGE_KEYS = {
   STATS: getStorageKey('stats'),
-  TAB_ID: getStorageKey('tabId'),
   BUDGET: getStorageKey('budget'),
 } as const;
 

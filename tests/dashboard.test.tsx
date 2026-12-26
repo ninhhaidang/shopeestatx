@@ -613,7 +613,7 @@ describe('tải dữ liệu', () => {
     vi.stubGlobal('chrome', {
       tabs: { get: async (id: number) => ({ id, url: 'https://shopee.vn/user/purchase' }) },
       storage: { local: {
-        get: async () => ({ ...metadata, [STORAGE_KEYS.STATS]: stored, [STORAGE_KEYS.TAB_ID]: 123 }),
+        get: async () => ({ ...metadata, [STORAGE_KEYS.STATS]: stored }),
         set: async (value: Record<string, unknown>) => {
           Object.assign(metadata, value);
           if (STORAGE_KEYS.STATS in value) stored = value[STORAGE_KEYS.STATS] as OrderData;
@@ -657,7 +657,7 @@ describe('tải dữ liệu', () => {
   it.each(['close', 'merge', 'replace'] as const)('waits for a decision when identities are incomparable (%s)', async choice => {
     const previous = makeData([makeOrder(null, { orderId: 'OLD' })], { user: { username: 'old', avatar: '', uid: '1' } });
     const fresh = makeData([makeOrder(null, { orderId: 'NEW' })], { user: null });
-    const refresh = vi.fn<DashboardHost['refresh']>(async (_, __, decide) => {
+    const refresh = vi.fn<DashboardHost['refresh']>(async (_, decide) => {
       const decision = await decide!({ reason: 'unknown', saved: 'old' });
       if (decision === 'cancel') throw new Error('Cancelled');
       return { data: decision === 'merge' ? makeData([...previous.orders, ...fresh.orders]) : fresh, added: 1 };
@@ -694,7 +694,7 @@ describe('tải dữ liệu', () => {
     expect(screen.queryByTestId('net-spend')).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(openSaved).not.toHaveBeenCalled();
-    expect(refresh.mock.calls[0][3].aborted).toBe(true);
+    expect(refresh.mock.calls[0][2].aborted).toBe(true);
     await user.click(screen.getByRole('button', { name: 'Xem dữ liệu mới' }));
     expect(openSaved).toHaveBeenCalledOnce();
     unmount();

@@ -11,7 +11,7 @@ const deferred = <T,>(): Deferred<T> => Promise.withResolvers<T>();
 type Sender = { tab?: { id?: number } };
 
 function install(initial: OrderData) {
-  const stored: Record<string, unknown> = { [STORAGE_KEYS.STATS]: initial, [STORAGE_KEYS.TAB_ID]: 999 };
+  const stored: Record<string, unknown> = { [STORAGE_KEYS.STATS]: initial };
   const hosts = new Map<number, Awaited<ReturnType<typeof loadHost>>>();
   const scans = new Map<number, Deferred<unknown>>();
   const started = new Map<number, Deferred<void>>();
@@ -57,11 +57,11 @@ function install(initial: OrderData) {
       hosts.set(tabId, host);
       return host;
     },
-    async begin(tabId: number, mode: 'merge' | 'replace' = 'merge', onProgress = (_: number) => {}, decide: DecideAccount = async () => 'replace', signal?: AbortSignal) {
+    async begin(tabId: number, onProgress = (_: number) => {}, decide: DecideAccount = async () => 'replace', signal?: AbortSignal) {
       const ready = deferred<void>();
       started.set(tabId, ready);
       const host = await this.host(tabId);
-      const result = host.refresh(onProgress, mode, decide, signal);
+      const result = host.refresh(onProgress, decide, signal);
       await ready.promise;
       return { result, finish: (data: OrderData) => scans.get(tabId)!.resolve([{ result: { success: true, data } }]) };
     },
@@ -113,7 +113,7 @@ describe('concurrent dashboard scans', () => {
     const cache = install(makeData([order('A')], { user: profile(1) }));
     const asked = deferred<void>();
     const answer = deferred<'replace'>();
-    const first = await cache.begin(123, 'merge', undefined, () => { asked.resolve(); return answer.promise; });
+    const first = await cache.begin(123, undefined, () => { asked.resolve(); return answer.promise; });
     first.finish(makeData([order('B')], { user: profile(2) }));
     await asked.promise;
     const next = await cache.begin(124);
@@ -128,7 +128,7 @@ describe('concurrent dashboard scans', () => {
     const cache = install(makeData([order('A')], { user: profile(1) }));
     const controller = new AbortController();
     const progress = vi.fn();
-    const first = await cache.begin(123, 'merge', progress, undefined, controller.signal);
+    const first = await cache.begin(123, progress, undefined, controller.signal);
     controller.abort();
     await cache.progress(123, 5);
     first.finish(makeData([order('LATE')], { user: profile(1) }));
@@ -162,7 +162,7 @@ describe('concurrent dashboard scans', () => {
 
   it('keeps unique orders from an initial analysis even when a newer same-account refresh commits first', async () => {
     const cache = install(makeData([order('A', 1)], { user: profile(1) }));
-    const first = await cache.begin(123, 'replace');
+    const first = await cache.begin(123);
     const newer = await cache.begin(124);
     newer.finish(makeData([order('A', 200), order('B', 300)], { user: profile(1) }));
     await newer.result;
@@ -174,7 +174,7 @@ describe('concurrent dashboard scans', () => {
   it('cancelling a new analysis does not discard an in-flight refresh of the saved account', async () => {
     const cache = install(makeData([order('A')], { user: profile(1) }));
     const older = await cache.begin(123);
-    const cancelled = await cache.begin(124, 'replace', undefined, async () => 'cancel');
+    const cancelled = await cache.begin(124, undefined, async () => 'cancel');
     cancelled.finish(makeData([order('B')], { user: profile(2) }));
     await expect(cancelled.result).rejects.toThrow(/huỷ/);
     older.finish(makeData([order('C')], { user: profile(1) }));
@@ -184,7 +184,7 @@ describe('concurrent dashboard scans', () => {
 
   it('rejects a different-account scan that finishes after a newer refresh committed', async () => {
     const cache = install(makeData([order('A', 1)], { user: profile(1) }));
-    const replacement = await cache.begin(123, 'replace');
+    const replacement = await cache.begin(123);
     const newer = await cache.begin(124);
     newer.finish(makeData([order('A', 200), order('B', 300)], { user: profile(1) }));
     await newer.result;
@@ -196,7 +196,7 @@ describe('concurrent dashboard scans', () => {
   it('rejects an older refresh after a replacement analysis changes accounts', async () => {
     const cache = install(makeData([order('A')], { user: profile(1) }));
     const older = await cache.begin(123);
-    const replacement = await cache.begin(124, 'replace');
+    const replacement = await cache.begin(124);
     replacement.finish(makeData([order('B')], { user: profile(2) }));
     await replacement.result;
     const rejected = expect(older.result).rejects.toThrow();
@@ -220,13 +220,13 @@ describe('concurrent dashboard scans', () => {
   it('ignores unrelated and superseded progress without updating the active scan', async () => {
     const cache = install(makeData([order('A')], { user: profile(1) }));
     const progress = vi.fn();
-    const older = await cache.begin(123, 'merge', progress);
+    const older = await cache.begin(123, progress);
     await cache.progress(999, 500);
     await cache.progress(123, 600, 'unrelated-scan');
     expect(progress).not.toHaveBeenCalled();
     await cache.progress(123, 2);
     expect(progress.mock.calls).toEqual([[2]]);
-    const replacement = await cache.begin(124, 'replace');
+    const replacement = await cache.begin(124);
     replacement.finish(makeData([order('B')], { user: profile(2) }));
     await replacement.result;
     await cache.progress(123, 900);
@@ -240,7 +240,7 @@ describe('concurrent dashboard scans', () => {
     const cache = install(makeData([order('A')], { user: profile(1) }));
     const switchAccount = await cache.begin(123);
     const decide = vi.fn(async () => 'replace' as const);
-    const stale = await cache.begin(124, 'merge', undefined, decide);
+    const stale = await cache.begin(124, undefined, decide);
     switchAccount.finish(makeData([order('B')], { user: profile(2) }));
     await switchAccount.result;
     stale.finish(makeData([order('A')], { user: profile(1) }));

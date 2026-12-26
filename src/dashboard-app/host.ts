@@ -22,10 +22,10 @@ export interface DashboardHost {
   loadCached(): Promise<OrderData | null>;
   /**
    * Scan Shopee (the existing order-list read, no new request) and persist.
-   * Both modes preserve orders for the same account. Uncertain identity requires a decision.
+   * All scans preserve orders for the same account. Uncertain identity requires a decision.
    * `onProgress` reports how many orders have been fetched so far.
    */
-  refresh(onProgress: (count: number) => void, mode: 'replace' | 'merge', decide?: DecideAccount, signal?: AbortSignal): Promise<{ data: OrderData; added: number }>;
+  refresh(onProgress: (count: number) => void, decide?: DecideAccount, signal?: AbortSignal): Promise<{ data: OrderData; added: number }>;
   /** An accepted replacement in a different extension page invalidates this dashboard. */
   onAccountReplaced?(listener: () => void): () => void;
   openSaved?(): void;

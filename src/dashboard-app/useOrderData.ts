@@ -57,7 +57,7 @@ export function useOrderData(host: DashboardHost): OrderDataState & { refresh: (
         if (session.signal.aborted) return;
         setState(s => ({ ...s, progress: count, stalled: false }));
         armStall();
-      }, background ? 'merge' : 'replace', question => new Promise(resolve => {
+      }, question => new Promise(resolve => {
         clearTimeout(stallTimer.current);
         if (session.signal.aborted) return resolve('cancel');
         const cancel = () => resolve('cancel');
