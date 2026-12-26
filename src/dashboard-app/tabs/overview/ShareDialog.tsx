@@ -1,6 +1,6 @@
 import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogTitle } from '@ui-sdk/react/dialog';
 import { SegmentedControl, SegmentedControlItem } from '@ui-sdk/react/segmented-control';
-import { useEffect, useId, useRef, useState, type RefObject } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import {
   copyShareImage,
   downloadShareImage,
@@ -39,7 +39,7 @@ function Choice<T extends string>({ label, options, value, onChange, name }: { l
 
 /** Keeps a canvas showing the share image for these choices; `scale` below 1 for a thumbnail. */
 export function useShareCanvas(canvas: RefObject<HTMLCanvasElement | null>, data: ShareData, template: ShareTemplate, ratio: ShareRatio, scale = 1): void {
-  useEffect(() => {
+  useLayoutEffect(() => {
     let live = true;
     const draw = () => live && canvas.current && drawShareImage(canvas.current, data, template, ratio, scale);
     draw();
@@ -107,12 +107,29 @@ export function ShareDialog({ options, hasAccount, style, onStyle, onClose }: { 
   const setTemplate = (next: ShareTemplate) => onStyle({ ...style, template: next });
   const setRatio = (next: ShareRatio) => onStyle({ ...style, ratio: next });
   const [copied, setCopied] = useState<'done' | 'failed' | null>(null);
+  const copyGeneration = useRef(0);
+  const latestCopy = useRef(0);
   const data = (options.find(o => o.key === period) ?? options[0]).data;
 
   useShareCanvas(canvas, data, template, ratio);
-  useEffect(() => setCopied(null), [data, template, ratio]);
+  useEffect(() => {
+    copyGeneration.current++;
+    setCopied(null);
+    return () => { copyGeneration.current++; };
+  }, [data, template, ratio, style.account]);
 
-  const copy = () => copyShareImage(data, template, ratio).then(() => setCopied('done'), () => setCopied('failed'));
+  const copy = () => {
+    const generation = copyGeneration.current;
+    const request = ++latestCopy.current;
+    void copyShareImage(data, template, ratio).then(
+      () => {
+        if (generation === copyGeneration.current && request === latestCopy.current) setCopied('done');
+      },
+      () => {
+        if (generation === copyGeneration.current && request === latestCopy.current) setCopied('failed');
+      },
+    );
+  };
 
   return (
     <Dialog open onOpenChange={open => !open && onClose()}>

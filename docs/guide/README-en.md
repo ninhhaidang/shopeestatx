@@ -23,7 +23,7 @@ A Chrome extension that turns your **Shopee Vietnam** order history into spendin
 | --- | --- |
 | ![Overview: net spend, year summary card, refunds, estimated savings and spending chart](../../store-assets/screenshots/01-summary-cards.png) | ![Analysis: insights, monthly budget, daily heatmap and shopping habits](../../store-assets/screenshots/02-charts.png) |
 | **Orders** | **Share image** |
-| ![Orders grouped by month, one order expanded with its line items](../../store-assets/screenshots/03-order-details.png) | ![Share image dialog: year summary, membership tier and QR code, aggregate figures only](../../store-assets/screenshots/04-share-image.png) |
+| ![Orders grouped by month, one order expanded with its line items](../../store-assets/screenshots/03-order-details.png) | ![Share image dialog: year summary, membership tier, aggregate figures and optional account display](../../store-assets/screenshots/04-share-image.png) |
 | **Popup** | |
 | ![Popup leading with Tạo ảnh khoe and a summary of saved data](../../store-assets/screenshots/05-popup.png) | |
 
@@ -34,7 +34,7 @@ A Chrome extension that turns your **Shopee Vietnam** order history into spendin
 - **Overview** — net spend, order count, average order value; same-period month/year comparisons; refunds and estimated savings; monthly chart and top shops.
 - **Analysis** — automatic insights, a monthly budget with warning threshold and month-end forecast, a daily heatmap, repeat shops and products.
 - **Orders** — search by order ID, product or shop; filter by date and status; open each order's details.
-- **Export** — Excel, CSV and Print/PDF of every filtered result; a share image with no account details.
+- **Export** — Excel, CSV and Print/PDF of every filtered result; share images hide your account by default and show your name or avatar only when you choose.
 - Light/Dark themes and a layout that adapts to narrow widths.
 
 Cancelled, returned and unpaid orders are not counted as spending.

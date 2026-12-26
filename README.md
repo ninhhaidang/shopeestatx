@@ -23,7 +23,7 @@ Tiện ích Chrome tổng hợp lịch sử mua hàng **Shopee Việt Nam** thà
 | --- | --- |
 | ![Tổng quan: chi tiêu ròng, thẻ tổng kết năm, hoàn tiền, tiết kiệm ước tính và biểu đồ chi tiêu](store-assets/screenshots/01-summary-cards.png) | ![Phân tích: nhận xét, ngân sách tháng, biểu đồ nhiệt và thói quen mua sắm](store-assets/screenshots/02-charts.png) |
 | **Đơn hàng** | **Ảnh chia sẻ** |
-| ![Đơn hàng theo tháng, một đơn mở chi tiết từng sản phẩm](store-assets/screenshots/03-order-details.png) | ![Hộp tạo ảnh khoe: tổng kết năm, hạng thành viên và mã QR, chỉ chứa số liệu tổng hợp](store-assets/screenshots/04-share-image.png) |
+| ![Đơn hàng theo tháng, một đơn mở chi tiết từng sản phẩm](store-assets/screenshots/03-order-details.png) | ![Hộp tạo ảnh khoe: tổng kết năm, hạng thành viên, số liệu tổng hợp và tuỳ chọn tài khoản](store-assets/screenshots/04-share-image.png) |
 | **Popup** | |
 | ![Popup với nút Tạo ảnh khoe và tóm tắt dữ liệu đã lưu](store-assets/screenshots/05-popup.png) | |
 
@@ -34,7 +34,7 @@ Tiện ích Chrome tổng hợp lịch sử mua hàng **Shopee Việt Nam** thà
 - **Tổng quan** — chi tiêu ròng, số đơn, giá trị trung bình; so sánh cùng kỳ tháng/năm; hoàn tiền và tiết kiệm ước tính; biểu đồ theo tháng và shop chi nhiều nhất.
 - **Phân tích** — nhận xét tự động, ngân sách tháng với ngưỡng cảnh báo và dự đoán cuối tháng, biểu đồ nhiệt theo ngày, shop và sản phẩm mua lại.
 - **Đơn hàng** — tìm theo mã đơn, sản phẩm, shop; lọc theo thời gian, trạng thái; xem chi tiết từng đơn.
-- **Xuất dữ liệu** — Excel, CSV, In/PDF theo toàn bộ kết quả đang lọc; ảnh chia sẻ không chứa thông tin tài khoản.
+- **Xuất dữ liệu** — Excel, CSV, In/PDF theo toàn bộ kết quả đang lọc; ảnh chia sẻ mặc định ẩn tài khoản và chỉ hiện tên hoặc ảnh đại diện khi bạn chọn.
 - Giao diện Sáng/Tối, thích ứng khổ hẹp.
 
 Đơn hủy, trả hàng và chờ thanh toán không tính vào chi tiêu.

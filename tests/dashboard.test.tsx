@@ -7,6 +7,7 @@ import type { OrderData } from '../src/types';
 import { mockColorScheme } from './support/match-media';
 import { makeData, makeOrder } from './support/orders';
 import { renderSurface } from './support/render';
+import { ThemeProvider } from '../src/ui/theme/ThemeProvider';
 
 // The artwork is drawn on a canvas jsdom does not have; what the dialog asks for is asserted.
 const shareImage = vi.hoisted(() => ({ copyShareImage: vi.fn(), downloadShareImage: vi.fn(), drawShareImage: vi.fn() }));
@@ -272,6 +273,112 @@ describe('Tổng quan', () => {
     expect(await dialog.findByText(/Hãy dùng Lưu ảnh/)).toBeInTheDocument();
     // The latest year leads: 2026 has three counted orders (one is cancelled).
     expect(shareImage.copyShareImage).toHaveBeenCalledWith(expect.objectContaining({ year: 2026, orders: 3, stats: expect.objectContaining({ netSpend: 750_000 }) }), 'sale', 'square');
+  });
+
+  it('does not report a named image copied after the account choice changes to hidden', async () => {
+    const data = makeData(ORDERS, { user: { username: 'minh.anh', avatar: '' } });
+    const { user } = renderDashboard(makeHost({ loadCached: vi.fn().mockResolvedValue(data) }));
+    let finish!: () => void;
+    shareImage.copyShareImage.mockReturnValueOnce(new Promise<void>(resolve => { finish = resolve; }));
+
+    await user.click(await screen.findByRole('button', { name: 'Tạo ảnh khoe' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Tạo ảnh khoe' }));
+    await user.click(dialog.getByRole('radio', { name: 'Tên' }));
+    await user.click(dialog.getByRole('button', { name: 'Sao chép ảnh' }));
+    await user.click(dialog.getByRole('radio', { name: 'Ẩn' }));
+
+    await act(async () => finish());
+    expect(dialog.getByRole('status')).toBeEmptyDOMElement();
+  });
+
+  it('keeps the newest successful copy result when an older failure finishes later', async () => {
+    const { user } = renderDashboard();
+    let finishFirst!: (error: Error) => void;
+    let finishSecond!: () => void;
+    shareImage.copyShareImage
+      .mockReturnValueOnce(new Promise<void>((_, reject) => { finishFirst = reject; }))
+      .mockReturnValueOnce(new Promise<void>(resolve => { finishSecond = resolve; }));
+
+    await user.click(await screen.findByRole('button', { name: 'Tạo ảnh khoe' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Tạo ảnh khoe' }));
+    const copy = dialog.getByRole('button', { name: 'Sao chép ảnh' });
+    await user.click(copy);
+    await user.click(copy);
+
+    await act(async () => finishSecond());
+    expect(dialog.getByRole('status')).toHaveTextContent('Đã sao chép');
+    await act(async () => finishFirst(new Error('denied')));
+    expect(dialog.getByRole('status')).toHaveTextContent('Đã sao chép');
+  });
+
+  it('keeps the newest failed copy result when an older success finishes later', async () => {
+    const { user } = renderDashboard();
+    let finishFirst!: () => void;
+    let finishSecond!: (error: Error) => void;
+    shareImage.copyShareImage
+      .mockReturnValueOnce(new Promise<void>(resolve => { finishFirst = resolve; }))
+      .mockReturnValueOnce(new Promise<void>((_, reject) => { finishSecond = reject; }));
+
+    await user.click(await screen.findByRole('button', { name: 'Tạo ảnh khoe' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Tạo ảnh khoe' }));
+    const copy = dialog.getByRole('button', { name: 'Sao chép ảnh' });
+    await user.click(copy);
+    await user.click(copy);
+
+    await act(async () => finishSecond(new Error('denied')));
+    expect(dialog.getByRole('status')).toHaveTextContent('Hãy dùng Lưu ảnh');
+    await act(async () => finishFirst());
+    expect(dialog.getByRole('status')).toHaveTextContent('Hãy dùng Lưu ảnh');
+  });
+
+  it.each([
+    ['the period', (dialog: ReturnType<typeof within>) => dialog.getByRole('radio', { name: 'Khoảng đang chọn' })],
+    ['the artwork', (dialog: ReturnType<typeof within>) => dialog.getByRole('radio', { name: 'Đêm' })],
+    ['the ratio', (dialog: ReturnType<typeof within>) => dialog.getByRole('radio', { name: 'Story 9:16' })],
+  ])('invalidates a pending copy when changing %s', async (_label, choice) => {
+    const { user } = renderDashboard();
+    let finish!: () => void;
+    shareImage.copyShareImage.mockReturnValueOnce(new Promise<void>(resolve => { finish = resolve; }));
+
+    await user.click(await screen.findByRole('button', { name: 'Tạo ảnh khoe' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Tạo ảnh khoe' }));
+    await user.click(dialog.getByRole('button', { name: 'Sao chép ảnh' }));
+    await user.click(choice(dialog));
+
+    await act(async () => finish());
+    expect(dialog.getByRole('status')).toBeEmptyDOMElement();
+  });
+
+  it('invalidates a pending copy after the source data changes', async () => {
+    const refreshed = makeData([...ORDERS, makeOrder('2026-10-04T10:00:00', { subTotal: 120_000 })]);
+    const { user, rerender } = renderDashboard();
+    let finish!: () => void;
+    shareImage.copyShareImage.mockReturnValueOnce(new Promise<void>(resolve => { finish = resolve; }));
+
+    await user.click(await screen.findByRole('button', { name: 'Tạo ảnh khoe' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Tạo ảnh khoe' }));
+    await user.click(dialog.getByRole('button', { name: 'Sao chép ảnh' }));
+    rerender(<ThemeProvider><Dashboard host={makeHost({ loadCached: vi.fn().mockResolvedValue(refreshed) })} now={() => NOW} /></ThemeProvider>);
+    await waitFor(() => expect(screen.getByText('5')).toBeInTheDocument());
+
+    await act(async () => finish());
+    expect(dialog.getByRole('status')).toBeEmptyDOMElement();
+  });
+
+  it('does not carry a pending copy result across closing and reopening the dialog', async () => {
+    const { user } = renderDashboard();
+    let finish!: () => void;
+    shareImage.copyShareImage.mockReturnValueOnce(new Promise<void>(resolve => { finish = resolve; }));
+
+    await user.click(await screen.findByRole('button', { name: 'Tạo ảnh khoe' }));
+    let dialog = within(screen.getByRole('dialog', { name: 'Tạo ảnh khoe' }));
+    await user.click(dialog.getByRole('button', { name: 'Sao chép ảnh' }));
+    await user.click(dialog.getByRole('button', { name: 'Đóng' }));
+    await user.click(screen.getByRole('button', { name: 'Tạo ảnh khoe' }));
+    dialog = within(screen.getByRole('dialog', { name: 'Tạo ảnh khoe' }));
+
+    await act(async () => finish());
+    expect(dialog.getByRole('status')).toBeEmptyDOMElement();
   });
 
   it('puts the year card on Tổng quan: save straight away, or customise in the dialog', async () => {

@@ -20,6 +20,7 @@ Bộ chọn **Khoảng thời gian** ở đầu trang áp dụng cho cả ba mà
 - Ảnh có nhãn **Thành viên Bạc/Vàng/Kim Cương** theo điều kiện hạng thành viên Shopee công bố, xét từng nửa năm và tính cả hạng giữ lại từ nửa năm trước (ước tính, hạng thật trên Shopee có thể khác), và mã QR dẫn tới ShopeeStatX trên Chrome Web Store.
 - Mục **Tài khoản trên ảnh** cho hiện tên đăng nhập, hoặc ảnh đại diện và tên, ở đầu ảnh; mặc định ẩn.
 - Ngoài tài khoản khi bạn chọn hiện, ảnh chỉ gồm số liệu tổng hợp, không có tên shop, mã đơn hay tên sản phẩm; ô bằng 0 hoặc thiếu dữ liệu không được in lên ảnh.
+- Thông báo sao chép chỉ áp dụng cho ảnh đang chọn lúc bấm **Sao chép ảnh**. Đổi khoảng, mẫu, tỉ lệ, cách hiện tài khoản hoặc dữ liệu sẽ xoá phản hồi đang chờ; hãy sao chép lại để đưa ảnh hiện tại lên clipboard. Chọn **Ẩn** không thu hồi ảnh đã được sao chép trước đó.
 
 ## 📊 Tổng quan
 
