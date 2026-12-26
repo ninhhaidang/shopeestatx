@@ -1,4 +1,4 @@
-import { getStorageKey, MESSAGE_SOURCE, SCAN_REQUEST, SHARE_REQUEST, STORAGE_KEYS } from '../config.js';
+import { getActiveDomainUrl, getStorageKey, LAUNCH_REQUEST_PREFIX, MESSAGE_SOURCE, STORAGE_KEYS } from '../config.js';
 import { t } from '../i18n/index.js';
 import { mergeOrderData } from '../dashboard/merge.js';
 import type { OrderData } from '../types/index.js';
@@ -78,28 +78,95 @@ async function readHistory() {
   return { state, cached };
 }
 
-const params = new URLSearchParams(window.location.search);
-/** One action per popup click: a reload, or the side panel reopened on the same path, finds the token spent. */
-function claim(param: string, key: string): boolean {
-  const requested = params.get(param);
-  const claimed = requested !== null && requested === localStorage.getItem(key);
-  if (claimed) localStorage.removeItem(key);
-  return claimed;
+interface LaunchRequest {
+  kind: 'scan' | 'share';
+  sourceTabId?: number;
 }
-const scanOnOpen = claim('fetch', SCAN_REQUEST);
-const shareOnOpen = claim('share', SHARE_REQUEST);
-if (window.location.search) history.replaceState(null, '', window.location.pathname);
+
+const params = new URLSearchParams(window.location.search);
+const requested = params.get('request');
+const sourceValue = params.get('source');
+const initialSource = sourceValue !== null && /^\d+$/.test(sourceValue) ? Number(sourceValue) : undefined;
+let sourceTabId = Number.isInteger(initialSource) && initialSource! >= 0 ? initialSource : undefined;
+
+function validLaunchRequest(value: unknown): value is LaunchRequest {
+  if (!value || typeof value !== 'object') return false;
+  const request = value as Partial<LaunchRequest>;
+  return (request.kind === 'share' || request.kind === 'scan')
+    && (request.kind !== 'scan' || (Number.isInteger(request.sourceTabId) && request.sourceTabId! >= 0));
+}
+
+async function claimLaunchRequest(token: string): Promise<LaunchRequest | null> {
+  const key = `${LAUNCH_REQUEST_PREFIX}${token}`;
+  const claim = async () => {
+    for (const area of [chrome.storage.session, chrome.storage.local]) {
+      if (!area) continue;
+      try {
+        const stored = await area.get(key);
+        const value = stored[key];
+        if (!validLaunchRequest(value)) continue;
+        await area.remove(key);
+        return value;
+      } catch {
+        // Try the other extension storage area if this one is unavailable.
+      }
+    }
+    return null;
+  };
+  return typeof navigator.locks?.request === 'function'
+    ? navigator.locks.request(key, claim)
+    : claim();
+}
+
+const launch = requested
+  ? claimLaunchRequest(requested).then(request => {
+    if (request?.kind === 'scan') sourceTabId = request.sourceTabId;
+    return request?.kind ?? null;
+  }).catch(() => null)
+  : Promise.resolve(null);
+
+// Keep the pinned source on the URL for reloads and for the side-panel-to-tab transition;
+// remove only the one-time action token so reopening the panel cannot replay it.
+if (requested) {
+  const cleanParams = new URLSearchParams();
+  if (sourceTabId !== undefined) cleanParams.set('source', String(sourceTabId));
+  const query = cleanParams.toString();
+  history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
+}
+
+function isShopeeUrl(url: string | undefined): boolean {
+  try {
+    const parsed = new URL(url ?? '');
+    return parsed.protocol === 'https:' && parsed.hostname === getActiveDomainUrl();
+  } catch {
+    return false;
+  }
+}
+
+async function assertSourceTab(tabId: number | undefined): Promise<number> {
+  if (tabId === undefined) throw new Error(t('dash.error.noTab'));
+  try {
+    const tab = await chrome.tabs.get(tabId);
+    if (!isShopeeUrl(tab.url)) throw new Error(t('dash.error.noTab'));
+  } catch {
+    throw new Error(t('dash.error.noTab'));
+  }
+  return tabId;
+}
 
 export const chromeHost: DashboardHost = {
-  scanOnOpen,
-  shareOnOpen,
+  scanOnOpen: false,
+  shareOnOpen: false,
+  launch,
 
   // A side panel is an extension page outside any tab.
   inSidePanel: async () => (await chrome.tabs.getCurrent()) === undefined,
 
   async openInTab() {
     const { id: windowId } = await chrome.windows.getCurrent();
-    await chrome.tabs.create({ url: chrome.runtime.getURL('dashboard-app/dashboard.html') });
+    const dashboardUrl = new URL(chrome.runtime.getURL('dashboard-app/dashboard.html'));
+    if (sourceTabId !== undefined) dashboardUrl.searchParams.set('source', String(sourceTabId));
+    await chrome.tabs.create({ url: dashboardUrl.toString() });
     try {
       await chrome.sidePanel.close({ windowId: windowId! }); // Chrome 141+
     } catch {
@@ -131,10 +198,9 @@ export const chromeHost: DashboardHost = {
   },
 
   async refresh(onProgress, _mode, decide, signal) {
+    const tabId = await assertSourceTab(sourceTabId);
     const scan = await navigator.locks.request(CACHE_LOCK, async () => {
-      const stored = await chrome.storage.local.get([SCAN_STATE, STORAGE_KEYS.TAB_ID]);
-      const tabId = stored[STORAGE_KEYS.TAB_ID] as number | undefined;
-      if (tabId == null) throw new Error(t('dash.error.noTab'));
+      const stored = await chrome.storage.local.get(SCAN_STATE);
       const state = { ...initialState(), ...(stored[SCAN_STATE] as ScanState | undefined) };
       const next = { ...state, sequence: state.sequence + 1 };
       await chrome.storage.local.set({ [SCAN_STATE]: next });

@@ -45,10 +45,8 @@ export const STORAGE_KEYS = {
   BUDGET: getStorageKey('budget'),
 } as const;
 
-/** localStorage (shared by extension pages, read synchronously): the token of the scan the popup asked for. */
-export const SCAN_REQUEST = getStorageKey('scan-request');
-/** Same, for the popup's "Tạo ảnh khoe": the dashboard opens the share dialog once. */
-export const SHARE_REQUEST = getStorageKey('share-request');
+/** Prefix for one-time popup-to-dashboard requests held in chrome.storage.session (or local as fallback). */
+export const LAUNCH_REQUEST_PREFIX = getStorageKey('launch-');
 
 // ============= Message Configuration =============
 

@@ -109,19 +109,24 @@ export function useOrderData(host: DashboardHost): OrderDataState & { refresh: (
   }, [host, session]);
 
   useEffect(() => {
-    if (host.scanOnOpen) {
-      void scan();
-      return;
-    }
     let live = true;
-    host.loadCached().then(
-      data => {
+    const open = async () => {
+      try {
+        const launch = host.launch ? await host.launch : null;
         if (!live || session.signal.aborted) return;
-        dataRef.current = data && data.orders.length > 0 ? data : null;
+        if (launch === 'scan' || host.scanOnOpen) {
+          await scan();
+          return;
+        }
+        const data = await host.loadCached();
+        if (!live || session.signal.aborted) return;
+        dataRef.current = data?.orders.length ? data : null;
         setState(s => ({ ...s, phase: dataRef.current ? 'ready' : 'empty', data: dataRef.current }));
-      },
-      e => live && !session.signal.aborted && setState(s => ({ ...s, phase: 'error', error: messageOf(e) })),
-    );
+      } catch (e) {
+        if (live && !session.signal.aborted) setState(s => ({ ...s, phase: 'error', error: messageOf(e) }));
+      }
+    };
+    void open();
     return () => { live = false; };
   }, [host, scan, session]);
 

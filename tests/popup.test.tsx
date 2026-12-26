@@ -3,7 +3,7 @@ import { screen } from '@testing-library/react';
 import { Popup } from '../src/popup/Popup';
 import type { PopupHost } from '../src/popup/host';
 import { chromeHost } from '../src/popup/chrome-host';
-import { SCAN_REQUEST, SHARE_REQUEST, STORAGE_KEYS } from '../src/config';
+import { STORAGE_KEYS } from '../src/config';
 import { renderSurface } from './support/render';
 import { mockColorScheme } from './support/match-media';
 
@@ -111,6 +111,17 @@ describe('Popup', () => {
 
     await user.click(start);
     expect(host.startAnalysis).toHaveBeenCalledOnce();
+  });
+
+  it('shows a retry instruction when opening the dashboard fails', async () => {
+    const host = makeHost({
+      getCache: vi.fn().mockResolvedValue({ orders: 1, updatedAt: '2026-11-17T10:00:00Z' }),
+      openDashboard: vi.fn().mockRejectedValue(new Error('both routes denied')),
+    });
+    const { user } = renderSurface(<Popup host={host} />);
+    await user.click(await screen.findByRole('button', { name: 'Tạo ảnh khoe' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Hãy mở lại tiện ích và thử lại.');
   });
 
   it('links to support, GitHub and the store, and opens help and privacy', async () => {
@@ -228,26 +239,42 @@ describe('Popup theme', () => {
 describe('Chrome popup host opens the dashboard', () => {
   function installChrome(open: () => Promise<void>) {
     const chrome = {
-      tabs: { query: vi.fn().mockResolvedValue([{ id: 7, windowId: 3 }]), create: vi.fn().mockResolvedValue({}) },
+      tabs: { query: vi.fn().mockResolvedValue([{ id: 7, windowId: 3, url: 'https://shopee.vn/user/purchase' }]), create: vi.fn().mockResolvedValue({}) },
       windows: { getCurrent: vi.fn().mockResolvedValue({ id: 3 }) },
-      storage: { local: { set: vi.fn().mockResolvedValue(undefined) } },
+      storage: { local: { set: vi.fn().mockResolvedValue(undefined), remove: vi.fn().mockResolvedValue(undefined) } },
+      storageSession: new Map<string, unknown>(),
       runtime: { getURL: (path: string) => `chrome-extension://x/${path}` },
       sidePanel: { setOptions: vi.fn().mockResolvedValue(undefined), open: vi.fn(open) },
     };
+    Object.assign(chrome.storage, {
+      session: {
+        set: vi.fn(async (values: Record<string, unknown>) => { Object.entries(values).forEach(([key, value]) => chrome.storageSession.set(key, value)); }),
+        remove: vi.fn(async (key: string) => { chrome.storageSession.delete(key); }),
+      },
+    });
     vi.stubGlobal('chrome', chrome);
     vi.stubGlobal('close', vi.fn());
     return chrome;
   }
 
-  it('starts the analysis in the side panel with a one-time scan token', async () => {
+  it('starts the analysis from its active Shopee tab using an extension-backed one-time request', async () => {
     const chrome = installChrome(async () => {});
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('quota exceeded', 'QuotaExceededError'); });
 
     await chromeHost.startAnalysis();
 
-    const token = localStorage.getItem(SCAN_REQUEST);
-    expect(token).toBeTruthy();
-    expect(chrome.storage.local.set).toHaveBeenCalledWith({ [STORAGE_KEYS.TAB_ID]: 7 });
-    expect(chrome.sidePanel.setOptions).toHaveBeenCalledWith({ path: `dashboard-app/dashboard.html?fetch=${token}`, enabled: true });
+    const path = chrome.sidePanel.setOptions.mock.calls[0][0].path;
+    const params = new URLSearchParams(path.split('?')[1]);
+    const request = params.get('request');
+    expect(request).toBeTruthy();
+    expect(chrome.storage.session.set).toHaveBeenCalledOnce();
+    expect(chrome.storage.session.set.mock.calls[0][0]).toEqual({
+      [`shopeestatx-launch-${request}`]: { kind: 'scan', sourceTabId: 7 },
+    });
+    expect(params.get('source')).toBe('7');
+    expect(localStorage.length).toBe(0);
+    expect(chrome.storage.local.set).not.toHaveBeenCalled();
+    expect(chrome.sidePanel.setOptions).toHaveBeenCalledWith({ path, enabled: true });
     expect(chrome.sidePanel.open).toHaveBeenCalledWith({ windowId: 3 });
     expect(chrome.tabs.create).not.toHaveBeenCalled();
   });
@@ -257,9 +284,27 @@ describe('Chrome popup host opens the dashboard', () => {
 
     await chromeHost.openDashboard(true);
 
-    const token = localStorage.getItem(SHARE_REQUEST);
-    expect(token).toBeTruthy();
-    expect(chrome.sidePanel.setOptions).toHaveBeenCalledWith({ path: `dashboard-app/dashboard.html?share=${token}`, enabled: true });
+    const path = chrome.sidePanel.setOptions.mock.calls[0][0].path;
+    const params = new URLSearchParams(path.split('?')[1]);
+    const request = params.get('request');
+    expect(request).toBeTruthy();
+    expect(chrome.storage.session.set.mock.calls[0][0]).toEqual({
+      [`shopeestatx-launch-${request}`]: { kind: 'share' },
+    });
+    expect(params.has('source')).toBe(false);
+    expect(localStorage.length).toBe(0);
+  });
+
+  it('uses extension local storage if Chrome session storage cannot accept the launch request', async () => {
+    const chrome = installChrome(async () => {});
+    chrome.storage.session.set.mockRejectedValueOnce(new Error('session storage unavailable'));
+
+    await chromeHost.openDashboard(true);
+
+    const stored = chrome.storage.local.set.mock.calls[0][0];
+    expect(Object.keys(stored)[0]).toMatch(/^shopeestatx-launch-/);
+    expect(Object.values(stored)[0]).toEqual({ kind: 'share' });
+    expect(localStorage.length).toBe(0);
   });
 
   it('falls back to a tab when Chrome refuses the side panel', async () => {
@@ -269,5 +314,38 @@ describe('Chrome popup host opens the dashboard', () => {
 
     expect(chrome.sidePanel.setOptions).toHaveBeenCalledWith({ path: 'dashboard-app/dashboard.html', enabled: true });
     expect(chrome.tabs.create).toHaveBeenCalledWith({ url: 'chrome-extension://x/dashboard-app/dashboard.html' });
+  });
+
+  it('keeps the initiating tab in the fallback dashboard URL', async () => {
+    const chrome = installChrome(() => Promise.reject(new Error('side panel denied')));
+
+    await chromeHost.startAnalysis();
+
+    const url = new URL(chrome.tabs.create.mock.calls[0][0].url);
+    expect(url.pathname).toBe('/dashboard-app/dashboard.html');
+    expect(url.searchParams.get('source')).toBe('7');
+    expect(url.searchParams.get('request')).toBeTruthy();
+  });
+
+  it('does not create a launch request if the active tab changed away from Shopee', async () => {
+    const chrome = installChrome(async () => {});
+    chrome.tabs.query.mockResolvedValueOnce([{ id: 7, windowId: 3, url: 'https://example.com/' }]);
+
+    await expect(chromeHost.startAnalysis()).rejects.toThrow('Tab hiện tại không còn là Shopee');
+
+    expect(chrome.storage.session.set).not.toHaveBeenCalled();
+    expect(chrome.sidePanel.setOptions).not.toHaveBeenCalled();
+    expect(chrome.tabs.create).not.toHaveBeenCalled();
+  });
+
+  it('removes a one-time request when both dashboard opening routes fail', async () => {
+    const chrome = installChrome(() => Promise.reject(new Error('side panel denied')));
+    chrome.tabs.create.mockRejectedValueOnce(new Error('tab denied'));
+
+    await expect(chromeHost.openDashboard(true)).rejects.toThrow('tab denied');
+
+    const saved = chrome.storage.session.set.mock.calls[0][0];
+    const key = Object.keys(saved)[0];
+    expect(chrome.storage.session.remove).toHaveBeenCalledWith(key);
   });
 });

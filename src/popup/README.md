@@ -8,21 +8,21 @@
 
 - `Popup({ host })` consumes `PopupHost` from [host.ts](./host.ts).
 - `PopupHost` exposes `getUser()`, `getCache()`, `isOnShopee()`, `startAnalysis()`, `openDashboard()`, `openLogin()`, `openHelp()`, and `openPrivacy()`; `PopupUser` contains name and optional avatar; `PopupCache` holds the dashboard's order count (excluded statuses left out) and the cache time.
-- [chrome-host.ts](./chrome-host.ts) exports `chromeHost`, backed by Chrome tabs, runtime URLs, and local storage.
+- [chrome-host.ts](./chrome-host.ts) exports `chromeHost`, backed by Chrome tabs, runtime URLs, and extension storage.
 - [main.tsx](./main.tsx) initializes Vietnamese locale and mounts the popup under React `StrictMode` and shared `ThemeProvider`. [popup.html](./popup.html) is the HTML entry.
 - Shared rendering dependencies live in `src/ui`; domain and storage-key configuration lives in `src/config.ts`.
 
 ## Invariants
 
 - Analysis remains disabled until `isOnShopee()` resolves `true`. Only an explicit `false` shows the warning and swaps the start button for Open Shopee, avoiding an initial warning flash.
-- Active-tab detection accepts only HTTPS on exactly the configured hostname; malformed/missing URLs return false.
+- Active-tab detection accepts only HTTPS on exactly the configured hostname; malformed/missing URLs return false. Starting analysis rechecks the active tab and binds the one-time request to its ID.
 - Async user/tab results are ignored after component cleanup.
 - Cached user lookup prefers `username` over `name`; missing data or storage errors produce no greeting.
 - The component delegates browser actions to its host rather than accessing `chrome.*` directly. The host assumes Chrome returns an active tab when starting analysis.
 
 ## Side Effects
 
-Chrome host reads cached stats and queries active tabs. Starting analysis saves the tab ID, writes a one-time scan token to `localStorage`, opens `dashboard-app/dashboard.html?fetch=<token>` in Chrome's side panel (a new tab if `sidePanel.open` fails), then closes the popup. Opening the saved dashboard opens `dashboard-app/dashboard.html` without `fetch` the same way, so no Shopee request is made, then closes the popup. Login opens configured Shopee login and closes the popup; help/privacy open extension pages. External anchors open new tabs with `noopener noreferrer`; avatar rendering may load its image URL. Shared locale/theme initialization affects DOM and theme behavior.
+Chrome host reads cached stats and queries active tabs. Starting analysis writes a one-time request containing the active Shopee tab ID to `chrome.storage.session` (with `chrome.storage.local` fallback), opens the dashboard in Chrome's side panel (a new tab if Chrome refuses the panel), then closes the popup. Opening the saved dashboard does not create a scan request; the share action creates a separate one-time request. Failed launches remove their request and the popup reports how to retry. Login opens configured Shopee login and closes the popup; help/privacy open extension pages. External anchors open new tabs with `noopener noreferrer`; avatar rendering may load its image URL. Shared locale/theme initialization affects DOM and theme behavior.
 
 ## Verification
 

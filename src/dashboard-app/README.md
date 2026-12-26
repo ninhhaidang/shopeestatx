@@ -8,8 +8,8 @@ React dashboard entry point, host boundary, order-loading state machine, global 
 
 - [main.tsx](main.tsx) initializes locale and mounts `Dashboard` in React strict mode beneath the theme provider. Chrome host is selected when Chrome storage and scripting APIs exist; otherwise mock host is used. Development-only `?mock=1` forces mock data.
 - [Dashboard.tsx](Dashboard.tsx): `Dashboard({ host: DashboardHost, now?: () => Date })` manages selected tab, range selection, clock, and loading/empty/error/ready presentation.
-- [host.ts](host.ts): `DashboardHost` exposes `scanOnOpen`, `loadCached(): Promise<OrderData | null>`, and `refresh(onProgress, mode: 'replace' | 'merge'): Promise<{ data: OrderData; added: number }>`, plus optional `inSidePanel()` and `openInTab()`.
-- [chrome-host.ts](chrome-host.ts) exports `chromeHost`, backed by extension storage, script injection, runtime progress messages, and Web Locks. `?fetch=<token>` requests an initial scan only when it matches the popup's one-time token in `localStorage`; the token is spent and the query stripped at load, so a reload or a reopened side panel reads the cache. In the side panel (`chrome.tabs.getCurrent()` is undefined) the header shows an «Mở toàn màn hình» button that opens a tab and closes the panel.
+- [host.ts](host.ts): `DashboardHost` exposes `scanOnOpen`, optional asynchronous `launch`, `loadCached(): Promise<OrderData | null>`, and `refresh(onProgress, mode: 'replace' | 'merge'): Promise<{ data: OrderData; added: number }>`, plus optional `inSidePanel()` and `openInTab()`.
+- [chrome-host.ts](chrome-host.ts) exports `chromeHost`, backed by extension storage, script injection, runtime progress messages, and Web Locks. A `?request=<token>` is claimed once from extension session storage (local storage is the fallback); scan requests carry their source tab ID. The token is stripped while the source stays in the URL, so a reload reads the cache and keeps the same tab for a user-initiated refresh. A dashboard opened only from history has no source tab and never borrows another dashboard's tab. In the side panel (`chrome.tabs.getCurrent()` is undefined) the header shows an «Mở toàn màn hình» button that opens a tab and closes the panel.
 - [mock-host.ts](mock-host.ts) exports `mockHost`, lazily loading demo order data without Chrome APIs.
 - [useOrderData.ts](useOrderData.ts): `useOrderData(host)` returns `OrderDataState` and `refresh`. State includes phase, retained data, scan progress, stall status, background-refresh status, notices, and errors.
 - [context.ts](context.ts) exports `DashboardContext`, `DashboardContextValue`, and `useDashboard()`: full `data`, filtered `orders`, resolved `range`, `selection`, `resetRange`, `now`, and `refresh`.
@@ -29,7 +29,7 @@ React dashboard entry point, host boundary, order-loading state machine, global 
 - `useDashboard()` throws outside its provider. Full history and globally filtered orders remain separate; tabs do not independently resolve the global range.
 - Host and domain modules own acquisition/persistence and calculations respectively. Dashboard views do not add Shopee request types.
 - Loader permits one scan at a time per hook. Initial scan uses replace mode; refresh with retained data uses merge mode and keeps existing content on screen. Background failures become notices rather than replacing ready content with an error screen. A failed non-background scan falls back to `host.loadCached()` and shows any saved orders with an error notice; otherwise it shows the error screen.
-- A scan with no progress for 30 seconds is marked stalled; progress re-arms that timer. Cache-first loading is bypassed when `scanOnOpen` is true.
+- A scan with no progress for 30 seconds is marked stalled; progress re-arms that timer. Cache-first loading is bypassed only after a one-time scan launch request is successfully claimed.
 - Chrome host serializes per-tab script handoff and cache writes with Web Locks. Progress requires matching source, tab, scan token, nonnegative safe-integer count, and current scan state.
 - Cache scan epochs/sequences reject superseded work and protect newer per-order results. Replace mode or an identified account change replaces prior-account history, and such a replacing scan is rejected as superseded when it finishes after a newer commit; same-account merge retains older orders through `mergeOrderData`.
 - Global range defaults to all time. Clock refreshes each minute and on focus/visibility events. Tab navigation supports arrow keys, Home, and End.
@@ -37,7 +37,7 @@ React dashboard entry point, host boundary, order-loading state machine, global 
 ## Side Effects
 
 - Entry point initializes locale, imports global styles, and mounts React into `#root`.
-- Chrome host reads/writes extension storage, registers scoped runtime listeners, injects `bridge.js` and `content.js` into the stored Shopee tab, and passes a scan token into MAIN world. Scan implementation uses the existing order-list read.
+- Chrome host reads/writes extension storage, registers scoped runtime listeners, injects `bridge.js` and `content.js` into the dashboard's pinned Shopee source tab, and passes a scan token into MAIN world. A missing or non-Shopee source leaves saved data readable and makes refresh ask the buyer to reconnect from the popup. Scan implementation uses the existing order-list read.
 - Loader creates stall timers; dashboard creates clock interval and focus/visibility listeners with cleanup. Avatar rendering can load a remote image and hides it on failure.
 - Descendant actions can initiate scans, downloads, print dialogs, and budget-setting persistence; those boundaries are documented in child contracts.
 

@@ -1,7 +1,8 @@
-import { getActiveDomainUrl, getLoginUrl, SCAN_REQUEST, SHARE_REQUEST, STORAGE_KEYS } from '../config.js';
+import { getActiveDomainUrl, getLoginUrl, LAUNCH_REQUEST_PREFIX, STORAGE_KEYS } from '../config.js';
 import { isExcludedOrder } from '../dashboard/order-status.js';
 import type { OrderData } from '../types/index.js';
 import type { PopupHost, PopupUser } from './host';
+import { t } from '../i18n/index.js';
 
 const DASHBOARD = 'dashboard-app/dashboard.html';
 
@@ -12,6 +13,46 @@ async function openView(path: string, windowId?: number) {
     await chrome.sidePanel.open({ windowId: windowId ?? (await chrome.windows.getCurrent()).id! });
   } catch {
     await chrome.tabs.create({ url: chrome.runtime.getURL(path) });
+  }
+}
+
+type LaunchRequest = { kind: 'scan'; sourceTabId: number } | { kind: 'share' };
+
+async function storeLaunchRequest(token: string, request: LaunchRequest): Promise<string> {
+  const key = `${LAUNCH_REQUEST_PREFIX}${token}`;
+  try {
+    if (chrome.storage.session) {
+      await chrome.storage.session.set({ [key]: request });
+      return key;
+    }
+  } catch {
+    // Fall through to extension local storage. Neither route depends on page localStorage.
+  }
+  await chrome.storage.local.set({ [key]: request });
+  return key;
+}
+
+async function removeLaunchRequest(key: string): Promise<void> {
+  const removals: Promise<unknown>[] = [];
+  try {
+    if (chrome.storage.session) removals.push(chrome.storage.session.remove(key));
+  } catch {
+    // The local area is still a possible cleanup route.
+  }
+  try {
+    removals.push(chrome.storage.local.remove(key));
+  } catch {
+    // No action remains open if Chrome rejects both launch routes.
+  }
+  await Promise.allSettled(removals);
+}
+
+function isShopeeTab(url: string | undefined): boolean {
+  try {
+    const parsed = new URL(url ?? '');
+    return parsed.protocol === 'https:' && parsed.hostname === getActiveDomainUrl();
+  } catch {
+    return false;
   }
 }
 
@@ -45,11 +86,10 @@ export const chromeHost: PopupHost = {
   },
 
   async isOnShopee() {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     try {
-      const url = new URL(tab?.url ?? '');
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
       // The collector fetches https://shopee.vn with same-origin cookies; any other origin cannot be read.
-      return url.protocol === 'https:' && url.hostname === getActiveDomainUrl();
+      return isShopeeTab(tab?.url);
     } catch {
       return false;
     }
@@ -57,36 +97,45 @@ export const chromeHost: PopupHost = {
 
   async startAnalysis() {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    await chrome.storage.local.set({ [STORAGE_KEYS.TAB_ID]: tab.id });
-    // A fresh token per click: a new path reloads an open panel, and reopening the panel later finds the token spent.
+    if (!Number.isInteger(tab?.id) || tab.id! < 0 || !isShopeeTab(tab?.url)) throw new Error(t('popup.sourceRequired'));
     const token = crypto.randomUUID();
-    localStorage.setItem(SCAN_REQUEST, token);
-    await openView(`${DASHBOARD}?fetch=${token}`, tab.windowId);
+    const key = await storeLaunchRequest(token, { kind: 'scan', sourceTabId: tab.id! });
+    try {
+      await openView(`${DASHBOARD}?request=${token}&source=${tab.id}`, tab.windowId);
+    } catch (error) {
+      await removeLaunchRequest(key);
+      throw error;
+    }
     window.close();
   },
 
-  openLogin() {
-    void chrome.tabs.create({ url: getLoginUrl() });
+  async openLogin() {
+    await chrome.tabs.create({ url: getLoginUrl() });
     window.close();
   },
 
   async openDashboard(share = false) {
     let path = DASHBOARD;
+    let key: string | undefined;
     if (share) {
-      // One-time token, as for a scan: reopening the panel later must not bring the dialog back.
       const token = crypto.randomUUID();
-      localStorage.setItem(SHARE_REQUEST, token);
-      path += `?share=${token}`;
+      key = await storeLaunchRequest(token, { kind: 'share' });
+      path += `?request=${token}`;
     }
-    await openView(path);
+    try {
+      await openView(path);
+    } catch (error) {
+      if (key) await removeLaunchRequest(key);
+      throw error;
+    }
     window.close();
   },
 
-  openHelp() {
-    void chrome.tabs.create({ url: chrome.runtime.getURL('welcome/welcome.html') });
+  async openHelp() {
+    await chrome.tabs.create({ url: chrome.runtime.getURL('welcome/welcome.html') });
   },
 
-  openPrivacy() {
-    void chrome.tabs.create({ url: chrome.runtime.getURL('privacy.html') });
+  async openPrivacy() {
+    await chrome.tabs.create({ url: chrome.runtime.getURL('privacy.html') });
   },
 };

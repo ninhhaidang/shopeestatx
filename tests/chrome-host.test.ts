@@ -1,18 +1,29 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { chromeHost } from '../src/dashboard-app/chrome-host';
-import { SCAN_REQUEST, SHARE_REQUEST, STORAGE_KEYS } from '../src/config';
+import { LAUNCH_REQUEST_PREFIX, STORAGE_KEYS } from '../src/config';
 import type { OrderData, UserProfile } from '../src/types';
 import { makeData, makeOrder } from './support/orders';
 
 const profile = (username: string, ids: Partial<Pick<UserProfile, 'userId' | 'uid'>> = {}): UserProfile => ({ username, avatar: '', ...ids });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  history.replaceState(null, '', '/');
+  localStorage.clear();
+  vi.resetModules();
+});
+
+async function loadHost(search = '') {
+  vi.resetModules();
+  history.replaceState(null, '', `/dashboard-app/dashboard.html${search}`);
+  return (await import('../src/dashboard-app/chrome-host')).chromeHost;
+}
 
 describe('Chrome scan account isolation', () => {
   it.each(['replace', 'merge'] as const)('retains missing orders on a same-account %s with textual ID', async mode => {
     let stored = makeData([makeOrder(null, { orderId: 'old' })], { user: profile('before', { userId: 42 }) });
     const fresh = makeData([makeOrder(null, { orderId: 'new' })], { user: profile('after', { userId: '42' }) });
     installChrome(() => stored, value => { stored = value; }, fresh);
+    const chromeHost = await loadHost('?source=123');
     const ask = vi.fn();
     await chromeHost.refresh(() => {}, mode, ask);
     expect(ask).not.toHaveBeenCalled();
@@ -33,6 +44,7 @@ describe('Chrome scan account isolation', () => {
     let stored = makeData([makeOrder('2026-10-01T10:00:00', { orderId: 'CACHED', subTotal: 450000 })], { user: cached });
     const result = makeData([], { user: fresh });
     installChrome(() => stored, value => { stored = value; }, result);
+    const chromeHost = await loadHost('?source=123');
 
     const decide = vi.fn(async () => keep ? 'merge' as const : 'replace' as const);
     const scan = await chromeHost.refresh(() => {}, 'merge', decide);
@@ -51,6 +63,7 @@ describe('Chrome scan account isolation', () => {
     const fresh = makeData([makeOrder(null, { orderId: 'NEW' })], { user: null });
     const persist = vi.fn(() => { throw new Error('Storage full'); });
     installChrome(() => previous, persist, fresh);
+    const chromeHost = await loadHost('?source=123');
     await expect(chromeHost.refresh(() => {}, mode, async () => 'cancel')).rejects.toThrow(/huỷ/);
     expect(persist).not.toHaveBeenCalled();
     await expect(chromeHost.refresh(() => {}, mode, async () => 'replace')).rejects.toThrow('Storage full');
@@ -61,6 +74,7 @@ describe('Chrome scan account isolation', () => {
     const previous = makeData([makeOrder(null)], { user: profile('A') });
     const persist = vi.fn();
     installChrome(() => previous, persist, makeData([], { user: profile('B') }));
+    const chromeHost = await loadHost('?source=123');
     await expect(chromeHost.refresh(() => {}, 'merge', async () => 'merge')).rejects.toThrow(/huỷ/);
     expect(persist).not.toHaveBeenCalled();
   });
@@ -68,6 +82,7 @@ describe('Chrome scan account isolation', () => {
   it('does not carry the previous profile or orders into a new analysis with no profile', async () => {
     let stored = makeData([makeOrder('2026-10-01T10:00:00')], { user: profile('previous') });
     installChrome(() => stored, value => { stored = value; }, makeData([], { user: null }));
+    const chromeHost = await loadHost('?source=123');
 
     await chromeHost.refresh(() => {}, 'replace', async () => 'replace');
 
@@ -93,6 +108,7 @@ describe('reconciling an older history after an exact scan', () => {
   ] as const)('keeps both purchases with %s', async (_, previous, incoming) => {
     let stored = makeData([previous], { user });
     installChrome(() => stored, next => { stored = next; }, makeData([incoming], { user }));
+    const chromeHost = await loadHost('?source=123');
     await chromeHost.refresh(() => {}, 'merge');
     expect((await chromeHost.loadCached())?.orders.map(o => o.orderId)).toEqual([incoming.orderId, previous.orderId]);
     expect(stored.pendingReview ?? []).toEqual([]);
@@ -102,6 +118,7 @@ describe('reconciling an older history after an exact scan', () => {
     let stored = makeData([old], { user });
     const fresh = makeData([recent], { user });
     installChrome(() => stored, next => { stored = next; }, fresh);
+    const chromeHost = await loadHost('?source=123');
     for (const mode of ['replace', 'merge'] as const) {
       await chromeHost.refresh(() => {}, mode);
       const history = await chromeHost.loadCached();
@@ -119,54 +136,128 @@ describe('reconciling an older history after an exact scan', () => {
 });
 
 describe('Chrome dashboard scan request', () => {
-  afterEach(() => {
-    history.replaceState(null, '', '/');
-    localStorage.clear();
-    vi.resetModules();
+  it('claims a stored scan once without page localStorage and keeps its source after cleaning the request', async () => {
+    const chrome = installChrome(() => makeData([]), () => {}, makeData([]));
+    const key = `${LAUNCH_REQUEST_PREFIX}abc`;
+    await chrome.storage.session.set({ [key]: { kind: 'scan', sourceTabId: 11 } });
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new DOMException('blocked'); });
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { throw new DOMException('blocked'); });
+
+    const host = await loadHost('?request=abc&source=11');
+
+    expect(await host.launch).toBe('scan');
+    expect(window.location.search).toBe('?source=11');
+    expect(chrome.storage.session.remove).toHaveBeenCalledWith(key);
   });
 
-  const load = async (search: string) => {
-    vi.resetModules();
-    history.replaceState(null, '', `/dashboard-app/dashboard.html${search}`);
-    return (await import('../src/dashboard-app/chrome-host')).chromeHost;
-  };
+  it('does not replay a claimed scan token on reload or panel reopen', async () => {
+    const chrome = installChrome(() => makeData([]), () => {}, makeData([]));
+    const key = `${LAUNCH_REQUEST_PREFIX}abc`;
+    await chrome.storage.session.set({ [key]: { kind: 'scan', sourceTabId: 11 } });
 
-  it('scans once for the token the popup left, then strips it from the URL', async () => {
-    localStorage.setItem(SCAN_REQUEST, 'abc');
+    expect(await (await loadHost('?request=abc&source=11')).launch).toBe('scan');
+    expect(await (await loadHost('?request=abc&source=11')).launch).toBeNull();
+    expect(chrome.storage.session.remove).toHaveBeenCalledOnce();
+  });
 
-    expect((await load('?fetch=abc')).scanOnOpen).toBe(true);
+  it('claims the one-time share request without starting a scan', async () => {
+    const chrome = installChrome(() => makeData([]), () => {}, makeData([]));
+    await chrome.storage.session.set({ [`${LAUNCH_REQUEST_PREFIX}abc`]: { kind: 'share' } });
+
+    const host = await loadHost('?request=abc');
+    expect(await host.launch).toBe('share');
     expect(window.location.search).toBe('');
-    expect(localStorage.getItem(SCAN_REQUEST)).toBeNull();
+    expect(chrome.storage.session.remove).toHaveBeenCalledOnce();
   });
 
-  it('reads the cache when the panel reopens on a spent or foreign token', async () => {
-    expect((await load('?fetch=abc')).scanOnOpen).toBe(false);
-    localStorage.setItem(SCAN_REQUEST, 'new');
-    expect((await load('?fetch=old')).scanOnOpen).toBe(false);
-    expect(localStorage.getItem(SCAN_REQUEST)).toBe('new');
+  it('keeps a cached dashboard source-less even when an older global tab id exists', async () => {
+    const chrome = installChrome(() => makeData([]), () => {}, makeData([]));
+    const host = await loadHost();
+
+    await expect(host.refresh(() => {}, 'merge')).rejects.toThrow('Bắt đầu phân tích để kết nối lại');
+    expect(chrome.tabs.get).not.toHaveBeenCalled();
+    expect(chrome.scripting.executeScript).not.toHaveBeenCalled();
   });
 
-  it('opens the share dialog once for the token the popup left, without scanning', async () => {
-    localStorage.setItem(SHARE_REQUEST, 'abc');
+  it('keeps cached orders readable and refuses to scan a source tab that left Shopee', async () => {
+    const chrome = installChrome(() => makeData([]), () => {}, makeData([]));
+    chrome.tabs.get.mockResolvedValue({ id: 11, url: 'https://example.com/' });
+    const host = await loadHost('?source=11');
 
-    const host = await load('?share=abc');
-    expect([host.shareOnOpen, host.scanOnOpen]).toEqual([true, false]);
-    expect(window.location.search).toBe('');
-    expect((await load('?share=abc')).shareOnOpen).toBe(false);
+    expect(await host.loadCached()).toMatchObject(makeData([]));
+    await expect(host.refresh(() => {}, 'merge')).rejects.toThrow('Bắt đầu phân tích để kết nối lại');
+    expect(chrome.scripting.executeScript).not.toHaveBeenCalled();
+  });
+
+  it('refreshes each dashboard from the tab that started it', async () => {
+    const targets: number[] = [];
+    const chrome = installChrome(() => makeData([], { user: profile('buyer') }), () => {}, makeData([]));
+    chrome.scripting.executeScript.mockImplementation(async ({ target, files }: { target: { tabId: number }; files?: string[] }) => {
+      if (files?.[0] === 'content.js') targets.push(target.tabId);
+      return files?.[0] === 'content.js' ? [{ result: { success: true, data: makeData([], { user: profile('buyer') }) } }] : [];
+    });
+
+    const first = await loadHost('?source=11');
+    await first.refresh(() => {}, 'replace');
+    const second = await loadHost('?source=22');
+    await second.refresh(() => {}, 'replace');
+
+    expect(targets).toEqual([11, 22]);
+  });
+
+  it('uses the source attached to the claimed request even if the URL was shortened', async () => {
+    const targets: number[] = [];
+    const chrome = installChrome(() => makeData([], { user: profile('buyer') }), () => {}, makeData([]));
+    await chrome.storage.session.set({ [`${LAUNCH_REQUEST_PREFIX}scan`]: { kind: 'scan', sourceTabId: 11 } });
+    chrome.scripting.executeScript.mockImplementation(async ({ target, files }: { target: { tabId: number }; files?: string[] }) => {
+      if (files?.[0] === 'content.js') targets.push(target.tabId);
+      return files?.[0] === 'content.js' ? [{ result: { success: true, data: makeData([], { user: profile('buyer') }) } }] : [];
+    });
+    const host = await loadHost('?request=scan');
+
+    expect(await host.launch).toBe('scan');
+    await host.refresh(() => {}, 'replace');
+
+    expect(targets).toEqual([11]);
+  });
+
+  it('keeps the source tab when opening the side panel dashboard in a full tab', async () => {
+    const chrome = installChrome(() => makeData([]), () => {}, makeData([]));
+    chrome.runtime.getURL = (path: string) => `chrome-extension://x/${path}`;
+    chrome.windows = { getCurrent: vi.fn().mockResolvedValue({ id: 3 }) };
+    chrome.tabs.create = vi.fn().mockResolvedValue({});
+    chrome.sidePanel = { close: vi.fn().mockResolvedValue(undefined) };
+    const host = await loadHost('?source=11');
+
+    await host.openInTab?.();
+
+    expect(chrome.tabs.create).toHaveBeenCalledWith({ url: 'chrome-extension://x/dashboard-app/dashboard.html?source=11' });
   });
 });
 
 function installChrome(read: () => OrderData, persist: (data: OrderData) => void, fresh: OrderData) {
   const metadata: Record<string, unknown> = {};
-  vi.stubGlobal('chrome', {
-    storage: { local: {
+  const session: Record<string, unknown> = {};
+  const chrome = {
+    storage: { session: {
+      get: async (key: string) => ({ [key]: session[key] }),
+      set: async (values: Record<string, unknown>) => { Object.assign(session, values); },
+      remove: vi.fn(async (key: string) => { delete session[key]; }),
+    }, local: {
       get: async () => ({ ...metadata, [STORAGE_KEYS.STATS]: read(), [STORAGE_KEYS.TAB_ID]: 123 }),
       set: async (value: Record<string, unknown>) => {
         Object.assign(metadata, value);
         if (STORAGE_KEYS.STATS in value) persist(value[STORAGE_KEYS.STATS] as OrderData);
       },
+      remove: vi.fn(async (key: string) => { delete metadata[key]; }),
     } },
+    tabs: { get: vi.fn().mockResolvedValue({ id: 123, url: 'https://shopee.vn/user/purchase' }), create: vi.fn() },
+    windows: {},
     runtime: { onMessage: { addListener: vi.fn(), removeListener: vi.fn() } },
-    scripting: { executeScript: async ({ files }: { files?: string[] }) => files?.[0] === 'content.js' ? [{ result: { success: true, data: fresh } }] : [] },
-  });
+    sidePanel: {},
+    scripting: { executeScript: vi.fn(async ({ files }: { files?: string[] }) => files?.[0] === 'content.js' ? [{ result: { success: true, data: fresh } }] : []) },
+  } as any;
+  vi.stubGlobal('navigator', { locks: { request: (_name: string, run: () => Promise<unknown>) => run() } });
+  vi.stubGlobal('chrome', chrome);
+  return chrome;
 }

@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { chromeHost } from '../src/dashboard-app/chrome-host';
 import { STORAGE_KEYS } from '../src/config';
 import { makeData, makeOrder } from './support/orders';
 import type { DecideAccount } from '../src/dashboard-app/host';
@@ -12,7 +11,8 @@ const deferred = <T,>(): Deferred<T> => Promise.withResolvers<T>();
 type Sender = { tab?: { id?: number } };
 
 function install(initial: OrderData) {
-  const stored: Record<string, unknown> = { [STORAGE_KEYS.STATS]: initial, [STORAGE_KEYS.TAB_ID]: 123 };
+  const stored: Record<string, unknown> = { [STORAGE_KEYS.STATS]: initial, [STORAGE_KEYS.TAB_ID]: 999 };
+  const hosts = new Map<number, Awaited<ReturnType<typeof loadHost>>>();
   const scans = new Map<number, Deferred<unknown>>();
   const started = new Map<number, Deferred<void>>();
   const listeners = new Set<(message: unknown, sender: Sender) => void>();
@@ -26,6 +26,7 @@ function install(initial: OrderData) {
     return pending;
   } } });
   vi.stubGlobal('chrome', {
+    tabs: { get: async (id: number) => ({ id, url: 'https://shopee.vn/user/purchase' }) },
     storage: { onChanged: {
       addListener: (listener: Observer) => observers.add(listener),
       removeListener: (listener: Observer) => observers.delete(listener),
@@ -51,11 +52,16 @@ function install(initial: OrderData) {
     } },
   });
   return {
+    async host(tabId: number) {
+      const host = hosts.get(tabId) ?? await loadHost(tabId);
+      hosts.set(tabId, host);
+      return host;
+    },
     async begin(tabId: number, mode: 'merge' | 'replace' = 'merge', onProgress = (_: number) => {}, decide: DecideAccount = async () => 'replace', signal?: AbortSignal) {
-      stored[STORAGE_KEYS.TAB_ID] = tabId;
       const ready = deferred<void>();
       started.set(tabId, ready);
-      const result = chromeHost.refresh(onProgress, mode, decide, signal);
+      const host = await this.host(tabId);
+      const result = host.refresh(onProgress, mode, decide, signal);
       await ready.promise;
       return { result, finish: (data: OrderData) => scans.get(tabId)!.resolve([{ result: { success: true, data } }]) };
     },
@@ -63,18 +69,29 @@ function install(initial: OrderData) {
       for (const listener of listeners) await listener({ source: 'shopee-stats', type: 'progress', scanId: token, count }, { tab: { id: tabId } });
     },
     cached: () => stored[STORAGE_KEYS.STATS] as OrderData,
+    loadCached: async () => (await (hosts.get(123) ?? loadHost(123))).loadCached(),
     listeners,
   };
 }
 
+async function loadHost(sourceTabId: number) {
+  vi.resetModules();
+  history.replaceState(null, '', `/dashboard-app/dashboard.html?source=${sourceTabId}`);
+  return (await import('../src/dashboard-app/chrome-host')).chromeHost;
+}
+
 beforeEach(() => vi.unstubAllGlobals());
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  history.replaceState(null, '', '/');
+  vi.resetModules();
+});
 
 describe('concurrent dashboard scans', () => {
   it('notifies only other windows when a replacement is committed', async () => {
     const cache = install(makeData([order('A')], { user: profile(1) }));
-    vi.resetModules();
-    const other = (await import('../src/dashboard-app/chrome-host')).chromeHost;
+    const chromeHost = await cache.host(123);
+    const other = await cache.host(124);
     const selfChanged = vi.fn();
     const otherChanged = vi.fn();
     const stop = chromeHost.onAccountReplaced!(selfChanged);
@@ -197,7 +214,7 @@ describe('concurrent dashboard scans', () => {
     const result = await scan.result;
     expect(result.added).toBe(0);
     expect(result.data.orders.map(o => [o.orderId, o.subTotal])).toEqual([['123', 250]]);
-    expect((await chromeHost.loadCached())?.totalAmount).toBe(250);
+    expect((await cache.loadCached())?.totalAmount).toBe(250);
   });
 
   it('ignores unrelated and superseded progress without updating the active scan', async () => {

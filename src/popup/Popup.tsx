@@ -35,18 +35,31 @@ function RowContent({ children, external }: { children: ReactNode; external?: bo
 export function Popup({ host, now = new Date() }: { host: PopupHost; now?: Date }) {
   const [user, setUser] = useState<PopupUser | null>(null);
   const [cache, setCache] = useState<PopupCache | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   // Assume we are on Shopee until the host says otherwise, so the warning never flashes for logged-in users.
   const [onShopee, setOnShopee] = useState<boolean | null>(null);
 
   useEffect(() => {
     let live = true;
-    void host.getUser().then((u) => live && setUser(u));
-    void host.getCache().then((c) => live && setCache(c));
-    void host.isOnShopee().then((on) => live && setOnShopee(on));
+    void host.getUser().then((u) => live && setUser(u), () => {});
+    void host.getCache().then((c) => live && setCache(c), () => {});
+    void host.isOnShopee().then((on) => live && setOnShopee(on), () => live && setOnShopee(false));
     return () => {
       live = false;
     };
   }, [host]);
+
+  const runAction = (action: () => Promise<void> | void) => {
+    setActionError(null);
+    const failed = (error: unknown) => {
+      setActionError(error instanceof Error && error.message === t('popup.sourceRequired') ? error.message : t('popup.actionFailed'));
+    };
+    try {
+      void Promise.resolve(action()).catch(failed);
+    } catch (error) {
+      failed(error);
+    }
+  };
 
   const summary = cache && [t('popup.orders', { n: cache.orders.toLocaleString('vi-VN') }), formatUpdated(cache.updatedAt, now)].join(' · ');
 
@@ -85,12 +98,13 @@ export function Popup({ host, now = new Date() }: { host: PopupHost; now?: Date 
             {summary && <p className="mt-1 text-xs text-muted">{summary}</p>}
           </div>
         )}
+        {actionError && <p role="alert" className="rounded-lg bg-warn-bg px-3 py-2 text-sm text-warn-fg">{actionError}</p>}
 
         {/* With cached orders the share image leads; scanning again becomes a secondary action. */}
         {cache && (
           <>
-            <Button onClick={() => host.openDashboard(true)}>{t('share.open')}</Button>
-            <Button variant="secondary" onClick={() => host.openDashboard()}>
+            <Button onClick={() => runAction(() => host.openDashboard(true))}>{t('share.open')}</Button>
+            <Button variant="secondary" onClick={() => runAction(() => host.openDashboard())}>
               {t('popup.openDashboard')}
             </Button>
           </>
@@ -101,20 +115,20 @@ export function Popup({ host, now = new Date() }: { host: PopupHost; now?: Date 
             <p role="status" className="rounded-lg bg-warn-bg px-3 py-2 text-sm text-warn-fg">
               {t('popup.warning')}
             </p>
-            <Button variant={cache ? 'secondary' : 'primary'} onClick={() => host.openLogin()}>{t('popup.openShopee')}</Button>
+            <Button variant={cache ? 'secondary' : 'primary'} onClick={() => runAction(() => host.openLogin())}>{t('popup.openShopee')}</Button>
           </>
         ) : (
-          <Button variant={cache ? 'secondary' : 'primary'} disabled={onShopee !== true} onClick={() => void host.startAnalysis()}>
+          <Button variant={cache ? 'secondary' : 'primary'} disabled={onShopee !== true} onClick={() => runAction(() => host.startAnalysis())}>
             {t('popup.btnStart')}
           </Button>
         )}
       </main>
 
       <nav aria-label={t('popup.links')} className="flex flex-col divide-y divide-line overflow-hidden rounded-2xl border border-line bg-card">
-        <button type="button" className={rowClass} onClick={() => host.openHelp()}>
+        <button type="button" className={rowClass} onClick={() => runAction(() => host.openHelp())}>
           <RowContent>{t('popup.help')}</RowContent>
         </button>
-        <button type="button" className={rowClass} onClick={() => host.openPrivacy()}>
+        <button type="button" className={rowClass} onClick={() => runAction(() => host.openPrivacy())}>
           <RowContent>{t('popup.privacy')}</RowContent>
         </button>
         {EXTERNAL_LINKS.map((link) => (

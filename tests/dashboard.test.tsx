@@ -2,7 +2,6 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Dashboard } from '../src/dashboard-app/Dashboard';
 import type { DashboardHost } from '../src/dashboard-app/host';
-import { chromeHost } from '../src/dashboard-app/chrome-host';
 import { STORAGE_KEYS } from '../src/config';
 import type { OrderData } from '../src/types';
 import { mockColorScheme } from './support/match-media';
@@ -36,6 +35,12 @@ function makeHost(overrides: Partial<DashboardHost> = {}): DashboardHost {
 
 function renderDashboard(host: DashboardHost = makeHost()) {
   return renderSurface(<Dashboard host={host} now={() => NOW} />);
+}
+
+async function loadChromeHost(sourceTabId: number) {
+  vi.resetModules();
+  history.replaceState(null, '', `/dashboard-app/dashboard.html?source=${sourceTabId}`);
+  return (await import('../src/dashboard-app/chrome-host')).chromeHost;
 }
 
 const tile = (label: string) => screen.getByText(label).closest('div')!;
@@ -511,6 +516,15 @@ describe('bảng bên', () => {
     expect(openInTab).toHaveBeenCalledOnce();
   });
 
+  it('reports when opening the full tab fails instead of leaving a rejected promise', async () => {
+    const openInTab = vi.fn().mockRejectedValue(new Error('tab denied'));
+    const { user } = renderDashboard(makeHost({ inSidePanel: vi.fn().mockResolvedValue(true), openInTab }));
+
+    await user.click(await screen.findByRole('button', { name: 'Mở toàn màn hình' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Hãy thử lại.');
+  });
+
   it('shows no full-tab button in a tab', async () => {
     renderDashboard(makeHost({ inSidePanel: vi.fn().mockResolvedValue(false), openInTab: vi.fn() }));
 
@@ -565,6 +579,24 @@ describe('tải dữ liệu', () => {
     expect(host.loadCached).not.toHaveBeenCalled();
   });
 
+  it('runs an asynchronously claimed popup scan once instead of first loading the cache', async () => {
+    const host = makeHost({ launch: Promise.resolve('scan') });
+    renderDashboard(host);
+
+    expect(await screen.findByText('Chi tiêu ròng')).toBeInTheDocument();
+    expect(host.refresh).toHaveBeenCalledOnce();
+    expect(host.loadCached).not.toHaveBeenCalled();
+  });
+
+  it('opens the share dialog from a claimed request without starting a scan', async () => {
+    const host = makeHost({ launch: Promise.resolve('share') });
+    renderDashboard(host);
+
+    expect(await screen.findByRole('dialog', { name: 'Tạo ảnh khoe' })).toBeInTheDocument();
+    expect(host.refresh).not.toHaveBeenCalled();
+    expect(host.loadCached).toHaveBeenCalledOnce();
+  });
+
   it.each([
     { scanOnOpen: true, hasOrders: false },
     { scanOnOpen: true, hasOrders: true },
@@ -579,6 +611,7 @@ describe('tải dữ liệu', () => {
     let stored = previous;
     const metadata: Record<string, unknown> = {};
     vi.stubGlobal('chrome', {
+      tabs: { get: async (id: number) => ({ id, url: 'https://shopee.vn/user/purchase' }) },
       storage: { local: {
         get: async () => ({ ...metadata, [STORAGE_KEYS.STATS]: stored, [STORAGE_KEYS.TAB_ID]: 123 }),
         set: async (value: Record<string, unknown>) => {
@@ -590,7 +623,8 @@ describe('tải dữ liệu', () => {
       scripting: { executeScript: async ({ files }: { files?: string[] }) => files?.[0] === 'content.js' ? [{ result: { success: true, data: fresh } }] : [] },
     });
     try {
-      const { user } = renderDashboard({ ...chromeHost, scanOnOpen });
+      const sourceHost = { ...(await loadChromeHost(123)), launch: undefined, scanOnOpen };
+      const { user } = renderDashboard(sourceHost);
       if (!scanOnOpen) {
         expect(await screen.findByTestId('net-spend')).toHaveTextContent(/450\.000/);
         await user.click(screen.getByRole('button', { name: 'Làm mới' }));
@@ -616,6 +650,7 @@ describe('tải dữ liệu', () => {
       }
     } finally {
       vi.unstubAllGlobals();
+      history.replaceState(null, '', '/');
     }
   });
 

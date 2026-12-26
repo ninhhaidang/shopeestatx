@@ -12,10 +12,12 @@ export type DecideAccount = (question: AccountQuestion) => Promise<AccountChoice
 export class CancelledScan extends Error {}
 
 export interface DashboardHost {
-  /** Opened from the popup's "Bắt đầu phân tích": scan Shopee straight away instead of reading the cache. */
+  /** Legacy synchronous launch flag for injected hosts and component tests. */
   readonly scanOnOpen: boolean;
-  /** Opened from the popup's "Tạo ảnh khoe": show the share dialog once the orders are in. */
+  /** Legacy synchronous share flag for injected hosts and component tests. */
   readonly shareOnOpen?: boolean;
+  /** Asynchronous one-time popup request, claimed from an extension-only channel. */
+  readonly launch?: Promise<'scan' | 'share' | null>;
   /** Orders cached by the last scan, or null when there are none. */
   loadCached(): Promise<OrderData | null>;
   /**
@@ -30,5 +32,5 @@ export interface DashboardHost {
   /** True when the page sits in Chrome's side panel rather than a tab. */
   inSidePanel?(): Promise<boolean>;
   /** Open the dashboard in a full tab and close the side panel. */
-  openInTab?(): void;
+  openInTab?(): Promise<void> | void;
 }

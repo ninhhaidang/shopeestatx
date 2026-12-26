@@ -62,9 +62,18 @@ export function Dashboard({ host, now = currentTime }: { host: DashboardHost; no
   const [selection, setSelection] = useState<RangeSelection>(ALL_TIME);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const [inSidePanel, setInSidePanel] = useState(false);
+  const [openTabError, setOpenTabError] = useState(false);
   useEffect(() => {
     host.inSidePanel?.().then(setInSidePanel, () => {});
   }, [host]);
+  const openInTab = () => {
+    setOpenTabError(false);
+    try {
+      void Promise.resolve(host.openInTab?.()).catch(() => setOpenTabError(true));
+    } catch {
+      setOpenTabError(true);
+    }
+  };
 
   const [clock, setClock] = useState(now);
   useEffect(() => {
@@ -106,11 +115,18 @@ export function Dashboard({ host, now = currentTime }: { host: DashboardHost; no
   const canShare = phase === 'ready' && (yearShare !== null || orders.length > 0);
   const [sharing, setSharing] = useState(false);
   const sharedOnOpen = useRef(false);
+  const [shareOnOpen, setShareOnOpen] = useState(host.shareOnOpen ?? false);
   useEffect(() => {
-    if (!host.shareOnOpen || sharedOnOpen.current || !canShare) return;
+    if (!host.launch) return;
+    let live = true;
+    void host.launch.then(request => live && request === 'share' && setShareOnOpen(true), () => {});
+    return () => { live = false; };
+  }, [host]);
+  useEffect(() => {
+    if (!shareOnOpen || sharedOnOpen.current || !canShare) return;
     sharedOnOpen.current = true;
     setSharing(true);
-  }, [host, canShare]);
+  }, [shareOnOpen, canShare]);
   const shareOptions = useMemo(() => {
     if (!sharing || !canShare) return null;
     const options: ShareOption[] = [];
@@ -229,13 +245,14 @@ export function Dashboard({ host, now = currentTime }: { host: DashboardHost; no
             {stamp && <span>{formatUpdated(stamp, clock)}</span>}
             <span role="status" className={notice?.kind === 'error' ? 'text-bad' : undefined}>{status}</span>
           </div>
+          {openTabError && <p role="alert" className="basis-full text-sm text-bad">{t('dash.openInTabError')}</p>}
         </div>
 
         <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-3 justify-self-end px-4 py-3 @3xl:col-start-3 @6xl:col-start-4">
           {data?.user && <AccountChip user={data.user} />}
           <ThemeToggle />
           {inSidePanel && host.openInTab && (
-            <Button variant="outline" className="p-1.5" aria-label={t('dash.openInTab')} title={t('dash.openInTab')} onClick={host.openInTab}>
+            <Button variant="outline" className="p-1.5" aria-label={t('dash.openInTab')} title={t('dash.openInTab')} onClick={openInTab}>
               <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="size-4">
                 <path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3" />
               </svg>
