@@ -340,6 +340,63 @@ describe('Đơn hàng: xuất dữ liệu', () => {
     return promise;
   }
 
+  async function openLoyalAlphaOrders() {
+    const alpha = Array.from({ length: 25 }, (_, i) => makeOrder(`2026-09-${String(i + 1).padStart(2, '0')}T10:00:00`, {
+      orderId: `alpha-${String(i + 1).padStart(2, '0')}`,
+      name: `Needle ${i + 1}`,
+      subTotal: (i + 1) * 1_000,
+      shopId: 'alpha-id',
+      shopName: 'alpha-user - Alpha',
+    }));
+    const data = makeData([
+      ...alpha,
+      makeOrder('2026-09-30T10:00:00', { orderId: 'alpha-unknown', name: 'Needle unknown', status: 'Không rõ', statusCode: 0, shopId: 'alpha-id', shopName: 'alpha-user - Alpha' }),
+      makeOrder('2026-10-02T10:00:00', { orderId: 'beta-01', name: 'Needle Beta', shopId: 'beta-id', shopName: 'beta-user - Beta' }),
+      makeOrder('2026-10-03T10:00:00', { orderId: 'beta-02', name: 'Needle Beta', shopId: 'beta-id', shopName: 'beta-user - Beta' }),
+      makeOrder('2026-10-04T10:00:00', { orderId: 'beta-03', name: 'Needle Beta', shopId: 'beta-id', shopName: 'beta-user - Beta' }),
+    ]);
+    const view = renderSurface(<Dashboard host={makeHost(data)} now={() => NOW} />);
+    await screen.findByText('Chi tiêu ròng');
+    await view.user.selectOptions(screen.getByRole('combobox', { name: 'Khoảng thời gian' }), 'thisMonth');
+    await view.user.click(screen.getByRole('tab', { name: 'Phân tích' }));
+    await view.user.click(screen.getByRole('button', { name: 'Alpha, Xem đơn hàng' }));
+    await view.user.type(screen.getByRole('searchbox', { name: 'Tìm kiếm đơn hàng' }), 'needle');
+    await view.user.click(screen.getByRole('button', { name: 'Hoàn thành 25' }));
+    await view.user.click(within(screen.getByRole('columnheader', { name: /Tổng tiền/ })).getByRole('button'));
+    await view.user.click(screen.getByRole('button', { name: 'Trang 2' }));
+    return view;
+  }
+
+  it('exports the full sorted shop selection after combining date, search and status filters', async () => {
+    const { user } = await openLoyalAlphaOrders();
+    const expectedIds = Array.from({ length: 25 }, (_, i) => `alpha-${String(i + 1).padStart(2, '0')}`);
+    expect(screen.getByRole('combobox', { name: 'Khoảng thời gian' })).toHaveValue('all');
+    expect(screen.getByRole('combobox', { name: 'Lọc theo shop' })).toHaveValue('id:alpha-id');
+    expect(screen.getByText('Hiển thị 21–25 trong tổng số 25 đơn')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Xuất dữ liệu' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'CSV (.csv)' }));
+    const csvIds = (await readBlob(downloads[0].blob!)).replace('\uFEFF', '').split('\n').slice(1).map(line => line.split(',')[1].replaceAll('"', ''));
+    expect(csvIds).toEqual(expectedIds);
+
+    await user.click(screen.getByRole('button', { name: 'Xuất dữ liệu' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Excel (.xlsx)' }));
+    await vi.waitFor(() => expect(downloads).toHaveLength(2));
+    expect(Array.from({ length: 25 }, (_, i) => sheet.cells.get(`${i + 2},2`))).toEqual(expectedIds);
+    expect(sheet.cells.has('27,2')).toBe(false);
+
+    let printed = '';
+    vi.spyOn(window, 'print').mockImplementation(() => {
+      printed = document.getElementById('orders-print')?.textContent ?? '';
+    });
+    await user.click(screen.getByRole('button', { name: 'Xuất dữ liệu' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'In / PDF' }));
+    expect(printed).toContain(expectedIds[0]);
+    expect(printed).toContain(expectedIds.at(-1)!);
+    expect(printed).not.toContain('alpha-unknown');
+    expect(printed).not.toContain('beta-01');
+  });
+
   it('exports exactly the filtered, sorted orders as CSV', async () => {
     const { user } = await openOrders();
     await user.selectOptions(screen.getByRole('combobox', { name: 'Lọc theo shop' }), 'b - Beta');

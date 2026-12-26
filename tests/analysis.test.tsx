@@ -153,6 +153,59 @@ describe('Phân tích: shop thân thiết', () => {
     await user.click(screen.getByRole('button', { name: 'Alpha, Xem đơn hàng' }));
     expect(screen.getByRole('tab', { name: 'Đơn hàng' })).toHaveAttribute('aria-selected', 'true');
   });
+
+  it('widens the date range when a keyboard-selected loyal shop has no orders in it', async () => {
+    const history = makeData([
+      makeOrder('2026-09-05T10:00:00', { orderId: 'alpha-1', shopId: 'alpha-id', shopName: 'alpha-user - Alpha' }),
+      makeOrder('2026-09-10T10:00:00', { orderId: 'alpha-2', shopId: 'alpha-id', shopName: 'alpha-user - Alpha' }),
+      makeOrder('2026-09-20T10:00:00', { orderId: 'alpha-3', shopId: 'alpha-id', shopName: 'alpha-user - Alpha' }),
+      makeOrder('2026-10-02T10:00:00', { orderId: 'beta-1', shopId: 'beta-id', shopName: 'beta-user - Beta' }),
+    ]);
+    const { user } = await openAnalysis(history);
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Khoảng thời gian' }), 'thisMonth');
+
+    const alpha = screen.getByRole('button', { name: 'Alpha, Xem đơn hàng' });
+    alpha.focus();
+    await user.keyboard('{Enter}');
+
+    expect(screen.getByRole('tab', { name: 'Đơn hàng' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('combobox', { name: 'Khoảng thời gian' })).toHaveValue('all');
+    expect(screen.getByRole('combobox', { name: 'Lọc theo shop' })).toHaveValue('id:alpha-id');
+    expect(screen.getAllByRole('link', { name: /^alpha-/ }).map(link => link.textContent)).toEqual(['alpha-3', 'alpha-2', 'alpha-1']);
+    expect(screen.queryByRole('link', { name: 'beta-1' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the selected range when the loyal shop has orders in it', async () => {
+    const history = makeData([
+      ...[1, 2, 3].map(day => makeOrder(`2026-09-0${day}T10:00:00`, { shopId: 'alpha-id', shopName: 'alpha-user - Alpha' })),
+      makeOrder('2026-10-02T10:00:00', { orderId: 'alpha-current', shopId: 'alpha-id', shopName: 'alpha-user - Alpha' }),
+      makeOrder('2026-10-03T10:00:00', { orderId: 'beta-current', shopId: 'beta-id', shopName: 'beta-user - Beta' }),
+    ]);
+    const { user } = await openAnalysis(history);
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Khoảng thời gian' }), 'thisMonth');
+    await user.click(screen.getByRole('button', { name: 'Alpha, Xem đơn hàng' }));
+
+    expect(screen.getByRole('combobox', { name: 'Khoảng thời gian' })).toHaveValue('thisMonth');
+    expect(screen.getByRole('combobox', { name: 'Lọc theo shop' })).toHaveValue('id:alpha-id');
+    expect(screen.getAllByRole('link', { name: /^alpha-current$/ })).toHaveLength(1);
+    expect(screen.queryByRole('link', { name: 'beta-current' })).not.toBeInTheDocument();
+  });
+
+  it('keeps two loyal shops with the same name separate by seller ID', async () => {
+    const history = makeData([
+      ...[1, 2, 3].map(day => makeOrder(`2026-09-0${day}T10:00:00`, { orderId: `older-${day}`, subTotal: 10_000, shopId: 'alpha-older', shopName: 'seller - Alpha' })),
+      ...[1, 2, 3].map(day => makeOrder(`2026-10-0${day}T10:00:00`, { orderId: `current-${day}`, subTotal: 100_000, shopId: 'alpha-current', shopName: 'seller - Alpha' })),
+    ]);
+    const { user } = await openAnalysis(history);
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Khoảng thời gian' }), 'thisMonth');
+    const sameNameShops = screen.getAllByRole('button', { name: 'Alpha, Xem đơn hàng' });
+    expect(sameNameShops).toHaveLength(2);
+    await user.click(sameNameShops[1]);
+
+    expect(screen.getByRole('combobox', { name: 'Lọc theo shop' })).toHaveValue('id:alpha-older');
+    expect(screen.getAllByRole('link', { name: /^older-/ }).map(link => link.textContent)).toEqual(['older-3', 'older-2', 'older-1']);
+    expect(screen.queryByRole('link', { name: /^current-/ })).not.toBeInTheDocument();
+  });
 });
 
 describe('Phân tích: sản phẩm', () => {

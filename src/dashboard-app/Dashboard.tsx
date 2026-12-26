@@ -1,6 +1,7 @@
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { monthOf, orderYears } from '../dashboard/month.js';
+import { shopIdentity } from '../dashboard/shop.js';
 import { shareDataOf, type ShareAccount } from '../dashboard/share-image.js';
 import { tierBetween } from '../dashboard/tier.js';
 import { needsRescan } from '../dashboard/stats.js';
@@ -120,6 +121,7 @@ export function Dashboard({ host, now = currentTime }: { host: DashboardHost; no
   const context = useMemo(() => {
     if (!data) return null;
     const showOrders = (filter: OrdersFilter) => {
+      if (filter.shop && !orders.some(order => shopIdentity(order) === filter.shop)) setSelection(ALL_TIME);
       setOrdersFilter(filter);
       setTab('orders');
       // The clicked row unmounts with the tab; keep focus on the tab it led to.
