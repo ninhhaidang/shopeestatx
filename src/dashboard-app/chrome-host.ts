@@ -11,12 +11,11 @@ interface ScanState {
   revision?: string;
   switchedBy?: string;
   sequence: number;
-  epoch: number;
   committed: number;
   accountSequence: number;
   versions: [string, number][];
 }
-const initialState = (): ScanState => ({ sequence: 0, epoch: 0, committed: 0, accountSequence: 0, versions: [] });
+const initialState = (): ScanState => ({ sequence: 0, committed: 0, accountSequence: 0, versions: [] });
 
 /** Injecting a file has no args: hold a per-tab lock while handing its scan token to MAIN. */
 async function scanShopee(tabId: number, scanId: string, signal?: AbortSignal): Promise<OrderData> {
@@ -131,15 +130,15 @@ export const chromeHost: DashboardHost = {
     return cached ? mergeOrderData(null, cached, new Date(cached.cachedAt ?? cached.fetchedAt)).data : null;
   },
 
-  async refresh(onProgress, mode, decide, signal) {
+  async refresh(onProgress, _mode, decide, signal) {
     const scan = await navigator.locks.request(CACHE_LOCK, async () => {
       const stored = await chrome.storage.local.get([SCAN_STATE, STORAGE_KEYS.TAB_ID]);
       const tabId = stored[STORAGE_KEYS.TAB_ID] as number | undefined;
       if (tabId == null) throw new Error(t('dash.error.noTab'));
       const state = { ...initialState(), ...(stored[SCAN_STATE] as ScanState | undefined) };
-      const next = { ...state, sequence: state.sequence + 1, epoch: state.epoch + (mode === 'replace' ? 1 : 0) };
+      const next = { ...state, sequence: state.sequence + 1 };
       await chrome.storage.local.set({ [SCAN_STATE]: next });
-      return { tabId, sequence: next.sequence, epoch: next.epoch, accountSequence: next.accountSequence, id: crypto.randomUUID() };
+      return { tabId, sequence: next.sequence, accountSequence: next.accountSequence, id: crypto.randomUUID() };
     });
     let active = true;
     const listener = async (
@@ -151,7 +150,7 @@ export const chromeHost: DashboardHost = {
         || !Number.isSafeInteger(message.count) || message.count! < 0) return;
       const stored = await chrome.storage.local.get(SCAN_STATE);
       const state = stored[SCAN_STATE] as ScanState | undefined;
-      if (!signal?.aborted && active && state?.epoch === scan.epoch && scan.accountSequence === (state.accountSequence ?? 0)) onProgress(message.count!);
+      if (!signal?.aborted && active && state && scan.accountSequence === state.accountSequence) onProgress(message.count!);
     };
     chrome.runtime.onMessage.addListener(listener);
     try {
@@ -163,7 +162,7 @@ export const chromeHost: DashboardHost = {
       const relation = before.cached ? compareAccounts(before.cached.user, fresh.user) : 'same';
       let replacing = false;
       if (relation !== 'same') {
-        if (scan.epoch !== before.state.epoch || scan.accountSequence !== before.state.accountSequence ||
+        if (scan.accountSequence !== before.state.accountSequence ||
             before.state.committed > scan.sequence) throw new Error(t('dash.error.superseded'));
         const choice = await decide?.({
           reason: relation,
@@ -176,10 +175,10 @@ export const chromeHost: DashboardHost = {
       return await navigator.locks.request(CACHE_LOCK, async () => {
         const { state, cached } = await readHistory();
         signal?.throwIfAborted();
-        if (state.epoch !== scan.epoch || scan.sequence < state.accountSequence ||
+        if (scan.sequence < state.accountSequence ||
             (relation !== 'same' && before.state.revision !== state.revision) ||
             (relation === 'same' && cached && compareAccounts(cached.user, fresh.user) !== 'same') ||
-            ((mode === 'replace' || replacing) && state.committed > scan.sequence)) {
+            (replacing && state.committed > scan.sequence)) {
           throw new Error(t('dash.error.superseded'));
         }
         const versions = new Map(replacing ? [] : state.versions);

@@ -143,15 +143,36 @@ describe('concurrent dashboard scans', () => {
     expect(cache.cached().orders.map(o => [o.orderId, o.subTotal])).toEqual([['C', 500], ['OLD', 30]]);
   });
 
-  it('rejects a replacement analysis that finishes after a newer refresh committed', async () => {
+  it('keeps unique orders from an initial analysis even when a newer same-account refresh commits first', async () => {
+    const cache = install(makeData([order('A', 1)], { user: profile(1) }));
+    const first = await cache.begin(123, 'replace');
+    const newer = await cache.begin(124);
+    newer.finish(makeData([order('A', 200), order('B', 300)], { user: profile(1) }));
+    await newer.result;
+    first.finish(makeData([order('A', 100), order('C', 50)], { user: profile(1) }));
+    await first.result;
+    expect(cache.cached().orders.map(o => [o.orderId, o.subTotal])).toEqual([['A', 200], ['C', 50], ['B', 300]]);
+  });
+
+  it('cancelling a new analysis does not discard an in-flight refresh of the saved account', async () => {
+    const cache = install(makeData([order('A')], { user: profile(1) }));
+    const older = await cache.begin(123);
+    const cancelled = await cache.begin(124, 'replace', undefined, async () => 'cancel');
+    cancelled.finish(makeData([order('B')], { user: profile(2) }));
+    await expect(cancelled.result).rejects.toThrow(/huỷ/);
+    older.finish(makeData([order('C')], { user: profile(1) }));
+    await older.result;
+    expect(cache.cached().orders.map(o => o.orderId)).toEqual(['C', 'A']);
+  });
+
+  it('rejects a different-account scan that finishes after a newer refresh committed', async () => {
     const cache = install(makeData([order('A', 1)], { user: profile(1) }));
     const replacement = await cache.begin(123, 'replace');
     const newer = await cache.begin(124);
     newer.finish(makeData([order('A', 200), order('B', 300)], { user: profile(1) }));
     await newer.result;
-    const rejected = expect(replacement.result).rejects.toThrow();
-    replacement.finish(makeData([order('A', 100)], { user: profile(1) }));
-    await rejected;
+    replacement.finish(makeData([order('C')], { user: profile(2) }));
+    await expect(replacement.result).rejects.toThrow(/thay thế/);
     expect(cache.cached().orders.map(o => [o.orderId, o.subTotal])).toEqual([['A', 200], ['B', 300]]);
   });
 
@@ -189,10 +210,10 @@ describe('concurrent dashboard scans', () => {
     await cache.progress(123, 2);
     expect(progress.mock.calls).toEqual([[2]]);
     const replacement = await cache.begin(124, 'replace');
-    await cache.progress(123, 900);
-    expect(progress.mock.calls).toEqual([[2]]);
     replacement.finish(makeData([order('B')], { user: profile(2) }));
     await replacement.result;
+    await cache.progress(123, 900);
+    expect(progress.mock.calls).toEqual([[2]]);
     const rejected = expect(older.result).rejects.toThrow();
     older.finish(makeData([order('A')], { user: profile(1) }));
     await rejected;
