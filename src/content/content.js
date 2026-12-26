@@ -12,10 +12,12 @@ const MESSAGE_SOURCE = 'shopee-stats';
 
 function parseApiJson(raw) {
   return JSON.parse(raw, (key, value, context) => {
-    if ((key === 'order_id' || key === 'shop_id') && typeof value === 'number' && context?.source) {
-      return context.source;
-    }
-    return value;
+    if (typeof value !== 'number') return value;
+    const largeAccountId = (key === 'id' || key === 'uid') && !Number.isSafeInteger(value);
+    if (key !== 'order_id' && key !== 'shop_id' && !largeAccountId) return value;
+    if (context?.source) return context.source;
+    if (!Number.isSafeInteger(value)) throw new Error('Cannot read an exact Shopee ID');
+    return String(value);
   });
 }
 
@@ -25,7 +27,7 @@ function getUserProfile() {
     // Try mini-session first (contains full user object with avatar)
     const miniSession = localStorage.getItem('mini-session');
     if (miniSession) {
-      const parsed = JSON.parse(miniSession);
+      const parsed = parseApiJson(miniSession);
       if (parsed?.user) {
         return {
           userId: parsed.user.id,

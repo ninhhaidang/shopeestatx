@@ -218,6 +218,18 @@ describe('content script order collection', () => {
     expect(result.data.orders[0]).toMatchObject({ deliveryDate: null, orderMonth: null, orderYear: null });
   });
 
+  it('detects switching between long numeric account IDs even when they round to the same number', async () => {
+    let reads = 0;
+    const { result } = await collect([end], 200, key => {
+      if (key !== 'mini-session') return null;
+      const id = ++reads <= 2 ? '123456789012345678' : '123456789012345679';
+      return '{"user":{"id":' + id + ',"name":"Same display"}}';
+    });
+    expect(result.success).toBe(false);
+    expect(result.error).toMatch(/account.*chang/i);
+    expect(result.data).toBeUndefined();
+  });
+
   it('does not infer a username from a display name', async () => {
     const { result } = await collect([end], 200, key => key === 'mini-session' ? JSON.stringify({ user: { id: '42', name: 'Display' } }) : null);
     expect(result.data.user).toMatchObject({ userId: '42', name: 'Display' });

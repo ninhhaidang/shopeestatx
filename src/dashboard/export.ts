@@ -1,6 +1,7 @@
 // Excel and CSV export functions
 import { t } from '../i18n/index.js';
 import type { Order } from '../types/index.js';
+import { localDateKey } from './month.js';
 import { formatDeliveryDate } from './delivery-date.js';
 
 /** Helper: trigger browser file download */
@@ -16,13 +17,6 @@ function downloadFile(content: string, filename: string, mimeType: string): void
   URL.revokeObjectURL(url);
 }
 
-function localFilenameDate(date = new Date()): string {
-  const year = String(date.getFullYear()).padStart(4, '0');
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
 /** Quote CSV text and prevent merchant-supplied text from becoming formulas. */
 function csvCell(value: string | number): string {
   if (typeof value === 'number') return String(value);
@@ -32,7 +26,7 @@ function csvCell(value: string | number): string {
 
 export async function exportToExcel(filtered: Order[]): Promise<void> {
   if (filtered.length === 0) {
-    alert(t('export.noData') || 'No data to export');
+    alert(t('export.noData'));
     return;
   }
 
@@ -77,7 +71,7 @@ export async function exportToExcel(filtered: Order[]): Promise<void> {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `shopee-stats-${localFilenameDate()}.xlsx`;
+      a.download = `shopee-stats-${localDateKey(new Date())}.xlsx`;
       a.click();
       URL.revokeObjectURL(url);
     })
@@ -113,5 +107,5 @@ export function exportToCSV(filtered: Order[]): void {
   ].map(csvCell).join(','));
 
   const csv = BOM + [headers.map(csvCell).join(','), ...rows].join('\n');
-  downloadFile(csv, `shopee-stats-${localFilenameDate()}.csv`, 'text/csv;charset=utf-8');
+  downloadFile(csv, `shopee-stats-${localDateKey(new Date())}.csv`, 'text/csv;charset=utf-8');
 }
