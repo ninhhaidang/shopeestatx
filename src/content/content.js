@@ -62,20 +62,30 @@ function getUserProfile() {
 
 const startingUser = getUserProfile();
 
-// Compare only IDs shared by both sources; names are weaker than stable IDs.
+// A missing profile at launch must not mask a switch observed on later pages.
+// Keep the starting profile for display, and compare only shared identifiers.
+const observed = new Map();
+function checkProfile(profile) {
+  if (!profile) return;
+  const fields = profile.userId != null || profile.uid != null ? ['userId', 'uid'] : ['username'];
+  let compared = false;
+  for (const key of fields) {
+    const value = String(profile[key] ?? '');
+    if (!value) continue;
+    if (!compared && observed.has(key)) {
+      if (observed.get(key) !== value) {
+        throw new Error('Shopee account changed during collection. Please start a new scan.');
+      }
+      compared = true;
+    }
+    observed.set(key, value);
+  }
+}
+checkProfile(startingUser);
+
 function assertSameAccount() {
   signal?.throwIfAborted();
-  const current = getUserProfile();
-  if (!startingUser || !current) return;
-  let changed = false;
-  if (startingUser.userId != null && current.userId != null) {
-    changed = String(startingUser.userId) !== String(current.userId);
-  } else if (startingUser.uid != null && current.uid != null) {
-    changed = String(startingUser.uid) !== String(current.uid);
-  } else if (startingUser.userId == null && startingUser.uid == null && current.userId == null && current.uid == null) {
-    changed = Boolean(startingUser.username && current.username && startingUser.username !== current.username);
-  }
-  if (changed) throw new Error('Shopee account changed during collection. Please start a new scan.');
+  checkProfile(getUserProfile());
 }
 
   function sendProgress(count) {

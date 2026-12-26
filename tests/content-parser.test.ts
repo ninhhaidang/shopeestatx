@@ -218,6 +218,25 @@ describe('content script order collection', () => {
     expect(result.data.orders[0]).toMatchObject({ deliveryDate: null, orderMonth: null, orderYear: null });
   });
 
+  it('aborts on an observable switch across pages even when the starting profile was missing', async () => {
+    let user: number | null = null;
+    const fetch = vi.fn(async () => {
+      user = user === null ? 1 : 2;
+      return { ok: true, text: async () => JSON.stringify({ new_data: {
+        next_offset: user === 1 ? 20 : -1, order_or_checkout_data: [makeOrder()],
+      } }) };
+    });
+    const result = await runInNewContext(contentScript, {
+      fetch, window: { postMessage: vi.fn() },
+      localStorage: { getItem: (key: string) => key === 'mini-session' && user ? JSON.stringify({ user: { id: user } }) : null },
+      console: { error: vi.fn() },
+    });
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(result.success).toBe(false);
+    expect(result.error).toMatch(/account.*chang/i);
+    expect(result.data).toBeUndefined();
+  });
+
   it('detects switching between long numeric account IDs even when they round to the same number', async () => {
     let reads = 0;
     const { result } = await collect([end], 200, key => {
