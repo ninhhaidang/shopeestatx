@@ -12,4 +12,5 @@ export const ORDER_STATUSES: { code: StatusCode; label: string }[] = [
   { code: 8, label: 'status.delivering' },
   { code: 9, label: 'status.waitingPayment' },
   { code: 12, label: 'status.returned' },
+  { code: 0, label: 'status.unknown' },
 ];

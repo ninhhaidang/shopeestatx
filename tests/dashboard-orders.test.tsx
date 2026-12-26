@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Dashboard } from '../src/dashboard-app/Dashboard';
 import type { DashboardHost } from '../src/dashboard-app/host';
@@ -295,6 +295,52 @@ describe('Đơn hàng: phân trang', () => {
     expect(screen.queryByRole('navigation', { name: 'Phân trang' })).not.toBeInTheDocument();
   });
 
+  it('returns to page one after changing the date range and keeps the page size and sort', async () => {
+    const data = makeData([
+      ...Array.from({ length: 40 }, (_, i) => makeOrder('2026-10-02T10:00:00', { orderId: `current-${i + 1}`, subTotal: i + 1 })),
+      makeOrder('2025-10-02T10:00:00', { orderId: 'prior-1', subTotal: 0 }),
+    ]);
+    const { user } = await openOrders(data);
+    const total = screen.getByRole('columnheader', { name: /Tổng tiền/ });
+    await user.click(within(total).getByRole('button'));
+    await user.click(screen.getByRole('button', { name: 'Trang 3' }));
+    expect(screen.getByText('Hiển thị 41–41 trong tổng số 41 đơn')).toBeInTheDocument();
+
+    const range = screen.getByRole('combobox', { name: 'Khoảng thời gian' });
+    await user.selectOptions(range, 'year');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Năm' }), '2025');
+    expect(screen.getByText('Hiển thị 1–1 trong tổng số 1 đơn')).toBeInTheDocument();
+    await user.selectOptions(range, 'all');
+
+    expect(screen.getByText('Hiển thị 1–20 trong tổng số 41 đơn')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Số đơn mỗi trang' })).toHaveValue('20');
+    expect(total).toHaveAttribute('aria-sort', 'ascending');
+
+    const size = screen.getByRole('combobox', { name: 'Số đơn mỗi trang' });
+    await user.selectOptions(size, '50');
+    await user.selectOptions(range, 'year');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Năm' }), '2025');
+    await user.selectOptions(range, 'all');
+    expect(screen.getByText('Hiển thị 1–41 trong tổng số 41 đơn')).toBeInTheDocument();
+    expect(size).toHaveValue('50');
+  });
+
+  it('keeps the current page when only the dashboard clock changes', async () => {
+    const data = makeData(Array.from({ length: 45 }, (_, i) => makeOrder('2026-10-22T10:00:00', { orderId: `clock-${i + 1}` })));
+    const host = makeHost(data);
+    let currentTime = NOW;
+    const view = renderSurface(<Dashboard host={host} now={() => currentTime} />);
+    await screen.findByText('Chi tiêu ròng');
+    await view.user.selectOptions(screen.getByRole('combobox', { name: 'Khoảng thời gian' }), 'last7days');
+    await view.user.click(screen.getByRole('tab', { name: 'Đơn hàng' }));
+    await view.user.click(screen.getByRole('button', { name: 'Trang 3' }));
+    expect(screen.getByText('Hiển thị 41–45 trong tổng số 45 đơn')).toBeInTheDocument();
+
+    currentTime = new Date(2026, 9, 25, 12, 0);
+    await act(async () => window.dispatchEvent(new Event('focus')));
+    expect(screen.getByText('Hiển thị 41–45 trong tổng số 45 đơn')).toBeInTheDocument();
+  });
+
   it('collapses long page lists around the current page', async () => {
     const lots = makeData(
       Array.from({ length: 200 }, (_, i) => makeOrder('2026-10-02T10:00:00', { orderId: String(2000 + i) })),
@@ -366,6 +412,29 @@ describe('Đơn hàng: xuất dữ liệu', () => {
     await view.user.click(screen.getByRole('button', { name: 'Trang 2' }));
     return view;
   }
+
+  it('filters and exports unknown status code zero independently from all statuses', async () => {
+    const data = makeData([
+      makeOrder('2026-10-10T10:00:00', { orderId: 'unknown-alpha', name: 'Needle unknown', status: 'Không rõ', statusCode: 0, shopId: 'alpha-id', shopName: 'alpha-user - Alpha' }),
+      makeOrder('2026-10-09T10:00:00', { orderId: 'completed-alpha', name: 'Needle completed', shopId: 'alpha-id', shopName: 'alpha-user - Alpha' }),
+      makeOrder('2026-10-08T10:00:00', { orderId: 'unknown-beta', name: 'Other item', status: 'Không rõ', statusCode: 0, shopId: 'beta-id', shopName: 'beta-user - Beta' }),
+    ]);
+    const { user } = await openOrders(data);
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Lọc theo shop' }), 'id:alpha-id');
+    await user.type(screen.getByRole('searchbox', { name: 'Tìm kiếm đơn hàng' }), 'needle');
+    const chips = within(screen.getByRole('group', { name: 'Lọc theo trạng thái' }));
+    expect(chips.getAllByRole('button').map(button => button.textContent)).toEqual(['Tất cả 2', 'Hoàn thành 1', 'Không rõ 1']);
+
+    await user.click(chips.getByRole('button', { name: 'Không rõ 1' }));
+    expect(screen.getAllByRole('link', { name: 'unknown-alpha' })).toHaveLength(1);
+    expect(screen.queryByRole('link', { name: 'completed-alpha' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Xuất dữ liệu' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'CSV (.csv)' }));
+    const csv = (await readBlob(downloads[0].blob!)).replace('\uFEFF', '');
+    expect(csv).toContain('"unknown-alpha"');
+    expect(csv).not.toContain('completed-alpha');
+    expect(csv).not.toContain('unknown-beta');
+  });
 
   it('exports the full sorted shop selection after combining date, search and status filters', async () => {
     const { user } = await openLoyalAlphaOrders();

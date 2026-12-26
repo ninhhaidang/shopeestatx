@@ -53,7 +53,7 @@ const monthLabel = (key: string) => {
  * Sorted by date (the default, newest first), the list is grouped under month headings.
  */
 export function OrdersTab() {
-  const { orders, ordersFilter } = useDashboard();
+  const { orders, ordersFilter, selection } = useDashboard();
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const [search, setSearch] = useState(ordersFilter.search ?? '');
   const [status, setStatus] = useState<number | null>(null);
@@ -62,6 +62,8 @@ export function OrdersTab() {
   const [pageSize, setPageSize] = useState<number | null>(PAGE_SIZES[0]);
   const [requestedPage, setRequestedPage] = useState(1);
   const [printing, setPrinting] = useState(false);
+
+  useEffect(() => setRequestedPage(1), [selection]);
 
   // PDF is the browser's print dialog; the sheet it prints only exists for that moment.
   useEffect(() => {

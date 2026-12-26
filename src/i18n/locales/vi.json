@@ -55,6 +55,7 @@
   "status.delivering": "Đang giao",
   "status.waitingPayment": "Chờ thanh toán",
   "status.returned": "Trả hàng",
+  "status.unknown": "Không rõ",
 
   "table.col.index": "STT",
   "table.col.orderId": "Mã đơn hàng",
