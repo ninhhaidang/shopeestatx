@@ -20,6 +20,8 @@ interface OrderItem {
 
 export interface Order {
   orderId: string;
+  /** The order ID came from the collector's exact raw Shopee response. Absent on legacy cached rows. */
+  exactOrderId?: true;
   name: string;
   productCount: number;
   subTotal: number;

@@ -26,7 +26,7 @@ function makeOrder(label: string | null = 'label_completed') {
 async function collect(pages: unknown[], httpStatus = 200, getItem: (key: string) => string | null = () => null) {
   const fetch = vi.fn();
   for (const page of pages) {
-    fetch.mockResolvedValueOnce({ ok: httpStatus < 400, status: httpStatus, json: async () => page });
+    fetch.mockResolvedValueOnce({ ok: httpStatus < 400, status: httpStatus, text: async () => JSON.stringify(page) });
   }
   const postMessage = vi.fn();
   const result = await runInNewContext(contentScript, {
@@ -38,21 +38,40 @@ async function collect(pages: unknown[], httpStatus = 200, getItem: (key: string
   return { result, fetch, postMessage };
 }
 
+async function collectRaw(pages: string[]) {
+  const fetch = vi.fn();
+  for (const page of pages) {
+    fetch.mockResolvedValueOnce({ ok: true, status: 200, text: async () => page });
+  }
+  const result = await runInNewContext(contentScript, {
+    fetch,
+    window: { postMessage: vi.fn() },
+    localStorage: { getItem: () => null },
+    console: { error: vi.fn() },
+  });
+  return { result, fetch };
+}
+
+function rawOrder(orderId: string, shopId: string, idIsString = false, name = 'Product') {
+  const orderIdLiteral = idIsString ? JSON.stringify(orderId) : orderId;
+  return `{"order_list_detail":{"info_card":{"order_id":${orderIdLiteral},"product_count":1,"subtotal":10000000000,"final_total":10000000000,"order_list_cards":[{"shop_info":{"username":"same-seller","shop_name":"Same Shop","shop_id":${shopId}},"parcel_cards":[{"product_info":{"item_groups":[{"items":[{"name":${JSON.stringify(name)},"amount":1,"item_price":10000000000}]}]}}]}]},"status":{"list_view_status_label":{"text":"label_completed"},"update_time":1705320000}}}`;
+}
+
 // executeScript injects content.js as a classic script into the tab's shared global,
 // so a second injection (retry/refresh without reloading the tab) re-runs in the same scope.
 describe('content script re-injection into the same page', () => {
   it('returns data on a second run in the same global, not undefined', async () => {
     const page = { new_data: { order_or_checkout_data: [makeOrder()] } };
     const fetch = vi.fn()
-      .mockResolvedValue({ ok: true, status: 200, json: async () => ({ new_data: { next_offset: -1 } }) });
+      .mockResolvedValue({ ok: true, status: 200, text: async () => JSON.stringify({ new_data: { next_offset: -1 } }) });
     const globalScope = createContext({
       fetch, window: { postMessage: vi.fn() }, localStorage: { getItem: () => null }, console: { error: vi.fn() },
     });
-    fetch.mockResolvedValueOnce({ ok: true, status: 200, json: async () => page });
+    fetch.mockResolvedValueOnce({ ok: true, status: 200, text: async () => JSON.stringify(page) });
     const first = await runInContext(contentScript, globalScope);
     expect(first.success).toBe(true);
 
-    fetch.mockResolvedValueOnce({ ok: true, status: 200, json: async () => page });
+    fetch.mockResolvedValueOnce({ ok: true, status: 200, text: async () => JSON.stringify(page) });
     const second = await runInContext(contentScript, globalScope);
     expect(second?.success).toBe(true);
   });
@@ -75,6 +94,36 @@ describe('content script against live response shapes', () => {
 const end = { new_data: { order_or_checkout_data: [] } };
 
 describe('content script order collection', () => {
+  it('keeps raw long order and shop IDs exact across pages, representations, and duplicate replacement', async () => {
+    const firstId = '123456789012345678';
+    const secondId = '123456789012345679';
+    const firstShop = '987654321098765432';
+    const secondShop = '987654321098765433';
+    const { result, fetch } = await collectRaw([
+      `{"new_data":{"next_offset":7,"order_or_checkout_data":[${rawOrder(firstId, firstShop)},${rawOrder(secondId, secondShop, true)}]}}`,
+      `{"new_data":{"next_offset":-1,"order_or_checkout_data":[${rawOrder(firstId, JSON.stringify(firstShop), true, 'Latest detail')}]}}`,
+    ]);
+
+    expect(result.success).toBe(true);
+    expect(result.data.orders.map((order: { orderId: string }) => order.orderId)).toEqual([firstId, secondId]);
+    expect(result.data.orders.map((order: { shopId: string }) => order.shopId)).toEqual([firstShop, secondShop]);
+    expect(result.data.orders[0]).toMatchObject({ name: 'Latest detail', exactOrderId: true });
+    expect(result.data.orders[1].exactOrderId).toBe(true);
+    expect(result.data).toMatchObject({ totalCount: 2, totalAmount: 200000 });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('preserves leading zeroes in string order and shop IDs from raw JSON', async () => {
+    const orderId = '000123456789012345678';
+    const shopId = '000987654321098765432';
+    const { result } = await collectRaw([
+      `{"new_data":{"next_offset":-1,"order_or_checkout_data":[${rawOrder(orderId, JSON.stringify(shopId), true)}]}}`,
+    ]);
+
+    expect(result.success).toBe(true);
+    expect(result.data.orders[0]).toMatchObject({ orderId, shopId, exactOrderId: true });
+  });
+
   it('follows returned short-page cursors and consumes a nonempty terminal page', async () => {
     const second = makeOrder();
     second.order_list_detail.info_card.order_id = 'ORDER-2';
@@ -193,7 +242,7 @@ describe('content script order collection', () => {
     const result = await runInNewContext(contentScript, {
       fetch: async () => {
         user = ending;
-        return { ok: true, json: async () => ({ new_data: { next_offset: -1, order_or_checkout_data: [makeOrder()] } }) };
+        return { ok: true, text: async () => JSON.stringify({ new_data: { next_offset: -1, order_or_checkout_data: [makeOrder()] } }) };
       },
       window: { postMessage: vi.fn() },
       localStorage: { getItem: (key: string) => key === 'mini-session' && user ? JSON.stringify({ user }) : null },
@@ -210,9 +259,9 @@ describe('content script order collection', () => {
       if (phase === 'while fetching') account = 'second';
       return {
         ok: true,
-        json: async () => {
+        text: async () => {
           if (phase === 'at completion') account = 'second';
-          return { new_data: { next_offset: -1, order_or_checkout_data: [makeOrder()] } };
+          return JSON.stringify({ new_data: { next_offset: -1, order_or_checkout_data: [makeOrder()] } });
         },
       };
     });
@@ -251,7 +300,7 @@ describe('content script order collection', () => {
     const result = await runInNewContext(contentScript, {
       fetch: async () => {
         window.__shopeestatxScanId = 'scan-second';
-        return { ok: true, json: async () => ({ new_data: { next_offset: -1, order_or_checkout_data: [makeOrder()] } }) };
+        return { ok: true, text: async () => JSON.stringify({ new_data: { next_offset: -1, order_or_checkout_data: [makeOrder()] } }) };
       },
       window,
       localStorage: { getItem: () => null },

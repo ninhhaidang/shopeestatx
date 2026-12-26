@@ -10,6 +10,15 @@ const signal = window.__shopeestatxController?.signal;
 const SHOPEE_DOMAIN = 'shopee.vn';
 const MESSAGE_SOURCE = 'shopee-stats';
 
+function parseApiJson(raw) {
+  return JSON.parse(raw, (key, value, context) => {
+    if ((key === 'order_id' || key === 'shop_id') && typeof value === 'number' && context?.source) {
+      return context.source;
+    }
+    return value;
+  });
+}
+
 // Get user profile from localStorage
 function getUserProfile() {
   try {
@@ -88,7 +97,7 @@ function assertSameAccount() {
     if (!response.ok) {
       throw new Error(`Failed to fetch orders (HTTP ${response.status})`);
     }
-    const json = await response.json();
+    const json = parseApiJson(await response.text());
     assertSameAccount();
     if (json?.error) {
       throw new Error(json.error_msg || `Shopee API error: ${json.error}`);
@@ -245,6 +254,7 @@ function assertSameAccount() {
         const orderId = String(infoCard.order_id);
         ordersById.set(orderId, {
           orderId: orderId,
+          exactOrderId: true,
           name: name,
           productCount: productCount,
           subTotal: subTotal,
