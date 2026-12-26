@@ -173,7 +173,7 @@ export function Dashboard({ host, now = currentTime }: { host: DashboardHost; no
         value={tab}
         onValueChange={next => next && openTab(next)}
         loop
-        className="grid h-full min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_auto_minmax(0,1fr)] @3xl:grid-cols-[auto_minmax(0,1fr)_auto] @3xl:grid-rows-[auto_auto_minmax(0,1fr)] @6xl:grid-cols-[auto_minmax(0,1fr)_auto_auto] @6xl:grid-rows-[auto_minmax(0,1fr)]"
+        className="grid h-full min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_auto_minmax(0,1fr)] @3xl:grid-cols-[auto_minmax(0,1fr)_auto] @3xl:grid-rows-[auto_auto_minmax(0,1fr)] @6xl:grid-cols-[auto_auto_minmax(0,1fr)_auto] @6xl:grid-rows-[auto_minmax(0,1fr)]"
       >
         <div className="col-start-1 row-start-1 flex items-center px-4 pt-3 @3xl:py-3">
           <Logo />
@@ -204,7 +204,7 @@ export function Dashboard({ host, now = currentTime }: { host: DashboardHost; no
           </TabsList>
         </nav>
 
-        <div className="col-span-full row-start-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-3 pb-3 @3xl:row-start-2 @3xl:pt-0 @6xl:[grid-column:3] @6xl:row-start-1 @6xl:p-3">
+        <div className="col-span-full row-start-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-3 pb-3 @3xl:row-start-2 @3xl:pt-0 @6xl:[grid-column:3] @6xl:justify-end @6xl:row-start-1 @6xl:p-3">
           <RangePicker value={selection} onChange={setSelection} years={years} now={clock} />
           {/* Under 28rem (side panel) the label hides so the update time fits on the same row. */}
           <Button variant="outline" className="inline-flex items-center gap-1.5 @max-md:p-1.5" title={t('dash.refresh')} disabled={phase === 'loading' || refreshing} onClick={orderData.refresh}>
