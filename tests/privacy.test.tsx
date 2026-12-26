@@ -35,12 +35,12 @@ describe('Privacy', () => {
     ]);
   });
 
-  it('lists the five permissions, each paired with its reason', () => {
+  it('lists the four permissions, each paired with its reason', () => {
     renderSurface(<Privacy />);
 
     const terms = screen.getAllByRole('term');
-    expect(terms.map((dt) => dt.textContent)).toEqual(['activeTab', 'storage', 'scripting', 'sidePanel', 'https://shopee.vn/*']);
-    expect(terms[2].nextElementSibling).toHaveTextContent(/Chạy mã đóng gói sẵn trên tab Shopee/);
+    expect(terms.map((dt) => dt.textContent)).toEqual(['storage', 'scripting', 'sidePanel', 'https://shopee.vn/*']);
+    expect(terms[1].nextElementSibling).toHaveTextContent(/Chạy mã đóng gói sẵn trên tab Shopee/);
   });
 
   it('explains account changes, uncertain identity and retention of exported copies', () => {
@@ -61,6 +61,7 @@ describe('Privacy', () => {
     expect(sharing).toHaveTextContent('nhớ lựa chọn gần nhất');
     expect(sharing).toHaveTextContent('không thay đổi ảnh đã lưu hoặc đã sao chép');
     expect(sharing).toHaveTextContent('không tự đăng ảnh');
+    expect(sharing).toHaveTextContent('including the Limited Use requirements');
   });
 
   it('matches every policy section in the public Markdown, including the permission reasons', () => {

@@ -30,9 +30,9 @@ Endpoint: `/api/v4/order/get_all_order_and_checkout_list` (the only Shopee reque
 
 ## Origin investigation (2026-10-25)
 
-Popup acceptance was narrowed on 2026-11-17 to HTTPS on exactly `shopee.vn` (owner decision), the only origin the collector can read; permissions are unchanged. The reliable documented usage remains the logged-in buyer page at `https://shopee.vn`.
+Popup acceptance was narrowed on 2026-11-17 to HTTPS on exactly `shopee.vn` (owner decision), the only origin the collector can read. The reliable documented usage remains the logged-in buyer page at `https://shopee.vn`.
 
-- Permanent host permission covers `https://shopee.vn/*`; `activeTab` can temporarily authorize the user-invoked source tab. Opening a dashboard does not revoke that grant; navigating to a different origin or closing the source tab can revoke it ([Chrome activeTab](https://developer.chrome.com/docs/extensions/develop/concepts/activeTab)).
+- Permanent host permission covers `https://shopee.vn/*` and is what lets the popup read the tab URL and the dashboard inject into the source tab. `activeTab` was dropped in 3.6.2 because the Store treats it as an unneeded permission next to a host permission ([Excessive permissions](https://developer.chrome.com/docs/webstore/troubleshooting#excessive-permissions)).
 - The collector runs in MAIN and uses canonical `https://shopee.vn` with default `credentials: same-origin`. A request from HTTP or a subdomain is cross-origin and omits cookies under that mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)).
 - Profile localStorage is origin-scoped; another origin cannot read the canonical page's storage, although it may maintain its own keys ([localStorage](https://developer.mozilla.org/en-US/docs/Web/API/Window/localStorage)).
 - Exact Shopee redirects, CORS headers and authenticated outcomes on those origins were not verified. No Shopee API probe was sent. Passive inspection of the buyer site's own requests/storage is the next evidence source; do not assume a particular HTTP error or empty storage on every subdomain.

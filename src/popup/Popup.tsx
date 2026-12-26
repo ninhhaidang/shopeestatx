@@ -110,6 +110,8 @@ export function Popup({ host, now = new Date() }: { host: PopupHost; now?: Date 
           </>
         )}
 
+        {/* Chrome Web Store policy: say what is read, and that starting is consent, before the first collection. */}
+        {!cache && onShopee !== false && <p id="data-notice" className="text-sm">{t('popup.dataNotice')}</p>}
         {onShopee === false ? (
           <>
             <p role="status" className="rounded-lg bg-warn-bg px-3 py-2 text-sm text-warn-fg">
@@ -118,7 +120,7 @@ export function Popup({ host, now = new Date() }: { host: PopupHost; now?: Date 
             <Button variant={cache ? 'secondary' : 'primary'} onClick={() => runAction(() => host.openLogin())}>{t('popup.openShopee')}</Button>
           </>
         ) : (
-          <Button variant={cache ? 'secondary' : 'primary'} disabled={onShopee !== true} onClick={() => runAction(() => host.startAnalysis())}>
+          <Button variant={cache ? 'secondary' : 'primary'} disabled={onShopee !== true} aria-describedby={cache ? undefined : 'data-notice'} onClick={() => runAction(() => host.startAnalysis())}>
             {t('popup.btnStart')}
           </Button>
         )}

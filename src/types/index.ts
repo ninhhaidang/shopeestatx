@@ -9,7 +9,6 @@ export interface UserProfile {
   username: string;
   name?: string;
   avatar: string;
-  shopId?: number;
 }
 
 interface OrderItem {

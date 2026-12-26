@@ -9,7 +9,6 @@ import type { WelcomeHost } from './host';
 
 const FEATURES = ['featureGetHistory', 'featureAnalytics', 'featureExport'] as const;
 const PERMISSIONS = [
-  { name: 'activeTab', key: 'welcome.permission.activeTab' },
   { name: 'storage', key: 'welcome.permission.storage' },
   { name: 'scripting', key: 'welcome.permission.scripting' },
   { name: 'sidePanel', key: 'welcome.permission.sidePanel' },

@@ -134,8 +134,7 @@ export const mockData: OrderData = {
     uid: '0-123456789',
     username: 'demo_user',
     name: 'Demo User',
-    avatar: '',
-    shopId: 123456780
+    avatar: ''
   },
   orders,
   totalCount,

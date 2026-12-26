@@ -24,11 +24,10 @@ Khi bạn chọn «Bắt đầu phân tích», «Làm mới», «Phân tích l�
 
 | Quyền | Lý do sử dụng |
 | --- | --- |
-| `activeTab` | Kiểm tra địa chỉ tab bạn đang mở trước khi bắt đầu phân tích. |
 | `storage` | Lưu lịch sử, ngân sách và thông tin cần thiết để mở dashboard và phối hợp các lượt quét. |
 | `scripting` | Chạy mã đóng gói sẵn trên tab Shopee để đọc danh sách đơn và báo tiến độ. |
 | `sidePanel` | Mở dashboard trong bảng bên của Chrome cạnh tab nguồn. |
-| `https://shopee.vn/*` | Cho phép tiện ích đọc đơn từ shopee.vn bằng phiên đăng nhập hiện tại. |
+| `https://shopee.vn/*` | Nhận biết tab đang mở shopee.vn và đọc đơn ở đó bằng phiên đăng nhập hiện tại. |
 
 ## 4. Xuất và chia sẻ dữ liệu (Exports and sharing)
 
@@ -39,6 +38,10 @@ Tệp Excel, CSV và bản in hoặc PDF chứa chi tiết các đơn theo bộ 
 **Xem kỹ ảnh trước khi lưu hoặc sao chép.** Chọn «Ẩn» không thay đổi ảnh đã lưu hoặc đã sao chép. Muốn thay ảnh trong bộ nhớ tạm, hãy sao chép lại.
 
 Tiện ích không tự đăng ảnh hoặc gửi tệp. Khi bạn dán, gửi, in hoặc mở liên kết ngoài, ứng dụng, dịch vụ hoặc người nhận mà bạn chọn có thể nhận dữ liệu theo thao tác của bạn. ShopeeStatX không bán dữ liệu, không dùng dữ liệu để quảng cáo hay chấm điểm tín dụng và không tích hợp công cụ theo dõi hành vi.
+
+ShopeeStatX sử dụng dữ liệu người dùng theo Chính sách dữ liệu người dùng của Chrome Web Store, bao gồm các yêu cầu về Giới hạn sử dụng (Limited Use).
+
+*The use of information received by ShopeeStatX adheres to the Chrome Web Store User Data Policy, including the Limited Use requirements.*
 
 ## 5. Lưu trữ, thay thế và xoá (Storage and deletion)
 

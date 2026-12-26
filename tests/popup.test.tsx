@@ -113,6 +113,17 @@ describe('Popup', () => {
     expect(host.startAnalysis).toHaveBeenCalledOnce();
   });
 
+  it('says what will be read before the first analysis, and not once history is saved', async () => {
+    const { unmount } = renderSurface(<Popup host={makeHost()} />);
+    const start = await screen.findByRole('button', { name: 'Bắt đầu phân tích' });
+    expect(start).toHaveAccessibleDescription(/lịch sử đơn hàng, mã tài khoản, tên và ảnh đại diện/);
+    unmount();
+
+    renderSurface(<Popup host={makeHost({ getCache: vi.fn().mockResolvedValue({ orders: 1, updatedAt: '2026-11-17T10:00:00Z' }) })} />);
+    await screen.findByRole('button', { name: 'Tạo ảnh khoe' });
+    expect(screen.queryByText(/tiện ích đọc lịch sử đơn hàng/)).not.toBeInTheDocument();
+  });
+
   it('shows a retry instruction when opening the dashboard fails', async () => {
     const host = makeHost({
       getCache: vi.fn().mockResolvedValue({ orders: 1, updatedAt: '2026-11-17T10:00:00Z' }),

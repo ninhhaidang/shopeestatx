@@ -34,8 +34,7 @@ function getUserProfile() {
           uid: parsed.user.uid,
           username: parsed.user.username || '',
           name: parsed.user.name,
-          avatar: parsed.user.avatar || '',
-          shopId: parsed.user.shop_id
+          avatar: parsed.user.avatar || ''
         };
       }
     }

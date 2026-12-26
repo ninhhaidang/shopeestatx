@@ -6,11 +6,10 @@ import { card, chip } from '../ui/styles/classes';
 const REPO = 'https://github.com/ninhhaidang/shopeestatx';
 
 const PERMISSIONS = [
-  ['activeTab', 'Kiểm tra địa chỉ tab bạn đang mở trước khi bắt đầu phân tích.'],
   ['storage', 'Lưu lịch sử, ngân sách và thông tin cần thiết để mở dashboard và phối hợp các lượt quét.'],
   ['scripting', 'Chạy mã đóng gói sẵn trên tab Shopee để đọc danh sách đơn và báo tiến độ.'],
   ['sidePanel', 'Mở dashboard trong bảng bên của Chrome cạnh tab nguồn.'],
-  ['https://shopee.vn/*', 'Cho phép tiện ích đọc đơn từ shopee.vn bằng phiên đăng nhập hiện tại.'],
+  ['https://shopee.vn/*', 'Nhận biết tab đang mở shopee.vn và đọc đơn ở đó bằng phiên đăng nhập hiện tại.'],
 ] as const;
 
 const linkClass = 'text-accent-text underline underline-offset-4 hover:text-accent-hover';
@@ -132,6 +131,14 @@ export function Privacy() {
               Tiện ích không tự đăng ảnh hoặc gửi tệp. Khi bạn dán, gửi, in hoặc mở liên kết ngoài, ứng dụng, dịch vụ hoặc người
               nhận mà bạn chọn có thể nhận dữ liệu theo thao tác của bạn. ShopeeStatX không bán dữ liệu, không dùng dữ liệu để
               quảng cáo hay chấm điểm tín dụng và không tích hợp công cụ theo dõi hành vi.
+            </p>
+            <p>
+              ShopeeStatX sử dụng dữ liệu người dùng theo Chính sách dữ liệu người dùng của Chrome Web Store, bao gồm các yêu cầu
+              về Giới hạn sử dụng (Limited Use).
+            </p>
+            <p lang="en">
+              <em>The use of information received by ShopeeStatX adheres to the Chrome Web Store User Data Policy, including the
+              Limited Use requirements.</em>
             </p>
           </Section>
 

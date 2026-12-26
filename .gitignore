@@ -32,6 +32,7 @@ store-assets/description-vi.md
 store-assets/description-en.md
 store-assets/description-*.txt
 store-assets/submission-checklist.md
+store-assets/submit.html
 
 # Test coverage output
 coverage/
