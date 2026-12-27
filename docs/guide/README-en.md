@@ -8,12 +8,12 @@
 
 A Chrome extension that turns your **Shopee Vietnam** order history into spending stats, shopping habits and a monthly budget — processed entirely in your browser.
 
-[![Chrome Web Store](https://img.shields.io/chrome-web-store/v/hhcfonmapcabjmaghpapehegbmhdceim?label=Chrome%20Web%20Store)](https://chromewebstore.google.com/detail/shopeestatx/hhcfonmapcabjmaghpapehegbmhdceim)
+[![Chrome Web Store](https://img.shields.io/chrome-web-store/v/jfieoofdjigacmgmnfdfggphachenepp?label=Chrome%20Web%20Store)](https://chromewebstore.google.com/detail/shopeestatx/jfieoofdjigacmgmnfdfggphachenepp)
 [![GitHub release](https://img.shields.io/github/v/release/ninhhaidang/shopeestatx)](https://github.com/ninhhaidang/shopeestatx/releases/latest)
 [![CI](https://github.com/ninhhaidang/shopeestatx/actions/workflows/ci.yml/badge.svg)](https://github.com/ninhhaidang/shopeestatx/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](../../LICENSE)
 
-[Install](https://chromewebstore.google.com/detail/shopeestatx/hhcfonmapcabjmaghpapehegbmhdceim) · [User guide](Guide.md) · [Tiếng Việt](../../README.md)
+[Install](https://chromewebstore.google.com/detail/shopeestatx/jfieoofdjigacmgmnfdfggphachenepp) · [User guide](Guide.md) · [Tiếng Việt](../../README.md)
 
 </div>
 
@@ -43,7 +43,7 @@ Share periods appear only when they contain an eligible spend order; an eligible
 
 ## Get started
 
-1. [Install ShopeeStatX](https://chromewebstore.google.com/detail/shopeestatx/hhcfonmapcabjmaghpapehegbmhdceim) (or download the ZIP from [Releases](https://github.com/ninhhaidang/shopeestatx/releases/latest) and use **Load unpacked**).
+1. [Install ShopeeStatX](https://chromewebstore.google.com/detail/shopeestatx/jfieoofdjigacmgmnfdfggphachenepp) (or download the ZIP from [Releases](https://github.com/ninhhaidang/shopeestatx/releases/latest) and use **Load unpacked**).
 2. Sign in to [shopee.vn](https://shopee.vn).
 3. Click the extension icon → **Bắt đầu phân tích** (Start analysis).
 

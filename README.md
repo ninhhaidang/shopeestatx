@@ -8,12 +8,12 @@
 
 Tiện ích Chrome tổng hợp lịch sử mua hàng **Shopee Việt Nam** thành thống kê chi tiêu, phân tích thói quen và ngân sách tháng — xử lý hoàn toàn trong trình duyệt.
 
-[![Chrome Web Store](https://img.shields.io/chrome-web-store/v/hhcfonmapcabjmaghpapehegbmhdceim?label=Chrome%20Web%20Store)](https://chromewebstore.google.com/detail/shopeestatx/hhcfonmapcabjmaghpapehegbmhdceim)
+[![Chrome Web Store](https://img.shields.io/chrome-web-store/v/jfieoofdjigacmgmnfdfggphachenepp?label=Chrome%20Web%20Store)](https://chromewebstore.google.com/detail/shopeestatx/jfieoofdjigacmgmnfdfggphachenepp)
 [![GitHub release](https://img.shields.io/github/v/release/ninhhaidang/shopeestatx)](https://github.com/ninhhaidang/shopeestatx/releases/latest)
 [![CI](https://github.com/ninhhaidang/shopeestatx/actions/workflows/ci.yml/badge.svg)](https://github.com/ninhhaidang/shopeestatx/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-[Cài đặt](https://chromewebstore.google.com/detail/shopeestatx/hhcfonmapcabjmaghpapehegbmhdceim) · [Hướng dẫn](docs/guide/Huong_dan.md) · [English](docs/guide/README-en.md)
+[Cài đặt](https://chromewebstore.google.com/detail/shopeestatx/jfieoofdjigacmgmnfdfggphachenepp) · [Hướng dẫn](docs/guide/Huong_dan.md) · [English](docs/guide/README-en.md)
 
 </div>
 
@@ -41,7 +41,7 @@ Tiện ích Chrome tổng hợp lịch sử mua hàng **Shopee Việt Nam** thà
 
 ## Bắt đầu
 
-1. [Cài ShopeeStatX](https://chromewebstore.google.com/detail/shopeestatx/hhcfonmapcabjmaghpapehegbmhdceim) (hoặc tải gói ZIP ở [Releases](https://github.com/ninhhaidang/shopeestatx/releases/latest) và **Load unpacked**).
+1. [Cài ShopeeStatX](https://chromewebstore.google.com/detail/shopeestatx/jfieoofdjigacmgmnfdfggphachenepp) (hoặc tải gói ZIP ở [Releases](https://github.com/ninhhaidang/shopeestatx/releases/latest) và **Load unpacked**).
 2. Đăng nhập [shopee.vn](https://shopee.vn).
 3. Bấm biểu tượng tiện ích → **Bắt đầu phân tích**.
 

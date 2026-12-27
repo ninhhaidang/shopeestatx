@@ -11,7 +11,7 @@ import type { PopupCache, PopupHost, PopupUser } from './host';
 const EXTERNAL_LINKS = [
   {
     key: 'popup.rate',
-    href: 'https://chromewebstore.google.com/detail/shopeestatx/hhcfonmapcabjmaghpapehegbmhdceim',
+    href: 'https://chromewebstore.google.com/detail/shopeestatx/jfieoofdjigacmgmnfdfggphachenepp',
   },
   { key: 'popup.support', href: 'https://www.buymeacoffee.com/ninhhaidang' },
   { key: 'popup.github', label: 'GitHub', href: 'https://github.com/ninhhaidang/shopee-orders-statics' },
