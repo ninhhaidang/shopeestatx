@@ -1,11 +1,13 @@
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/react/tabs';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { getHomeUrl } from '../config.js';
 import { monthOf, orderYears } from '../dashboard/month.js';
 import { shopIdentity } from '../dashboard/shop.js';
 import { isExcludedOrder } from '../dashboard/order-status.js';
-import { shareDataOf, type ShareAccount } from '../dashboard/share-image.js';
+import { shareDataOf } from '../dashboard/share-image.js';
 import { tierBetween } from '../dashboard/tier.js';
 import { filterByRange, resolveRange, type RangeSelection } from '../dashboard/range.js';
+import { formatDate } from '../i18n/format.js';
 import { t } from '../i18n/index.js';
 import { Button } from '../ui/components/Button';
 import { Logo } from '../ui/components/Logo';
@@ -16,6 +18,7 @@ import { HistoryReview } from './components/HistoryReview';
 import { AccountChip } from './AccountChip';
 import { DashboardContext, type OrdersFilter } from './context';
 import type { DashboardHost } from './host';
+import { ScanStatus } from './ScanStatus';
 import { OverviewSkeleton } from './OverviewSkeleton';
 import { RangePicker } from './RangePicker';
 import { loadShareStyle, saveShareStyle, type ShareStyle } from './share-style';
@@ -26,22 +29,6 @@ import { useOrderData } from './useOrderData';
 
 const ALL_TIME: RangeSelection = { preset: 'all' };
 
-/** The picture at `src` once loaded, requested with CORS (Shopee's image CDN allows it) so a canvas drawing it can still be saved. */
-function useCorsImage(src: string | undefined): HTMLImageElement | null {
-  const [image, setImage] = useState<HTMLImageElement | null>(null);
-  useEffect(() => {
-    setImage(null);
-    if (!src) return;
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => setImage(img);
-    img.src = src;
-    return () => {
-      img.onload = null;
-    };
-  }, [src]);
-  return image?.src === src ? image : null;
-}
 const currentTime = () => new Date();
 
 /**
@@ -62,6 +49,12 @@ export function Dashboard({ host, now = currentTime }: { host: DashboardHost; no
   const [selection, setSelection] = useState<RangeSelection>(ALL_TIME);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const [inSidePanel, setInSidePanel] = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (mainRef.current) mainRef.current.scrollTop = 0;
+  }, [tab, phase]);
+  const [showRefreshHelp, setShowRefreshHelp] = useState(false);
+  const needsSource = host.hasSource === false;
   const [openTabError, setOpenTabError] = useState(false);
   useEffect(() => {
     host.inSidePanel?.().then(setInSidePanel, () => {});
@@ -100,29 +93,27 @@ export function Dashboard({ host, now = currentTime }: { host: DashboardHost; no
     setShareStyleState(next);
     saveShareStyle(next);
   };
-  // The account goes on the image only when the user picked it; the avatar is loaded only then.
   const accountName = data?.user?.username || data?.user?.name || '';
-  const avatar = useCorsImage(shareStyle.account === 'avatar' ? data?.user?.avatar || undefined : undefined);
-  const shareAccount = useMemo<ShareAccount | null>(
-    () => (accountName && shareStyle.account !== 'none' ? { name: accountName, avatar: shareStyle.account === 'avatar', image: avatar } : null),
-    [accountName, shareStyle.account, avatar],
-  );
   const yearShare = useMemo(() => {
     const year = shareYears[0];
     if (!data || year === undefined) return null;
     const tier = tierBetween(data.orders, new Date(year, 0, 1), new Date(year, 11, 31));
     const share = shareDataOf(data.orders.filter(o => monthOf(o)?.year === year), tier, year);
-    return share.orders > 0 ? { year, data: { ...share, account: shareAccount } } : null;
-  }, [data, shareYears, shareAccount]);
+    return share.orders > 0 ? { year, data: share } : null;
+  }, [data, shareYears]);
   const rangeShare = useMemo(() => {
     if (!data) return null;
     const share = shareDataOf(orders, tierBetween(data.orders, range.start, range.end));
-    return share.orders > 0 ? { ...share, account: shareAccount } : null;
-  }, [data, orders, range, shareAccount]);
+    const period = range.start && range.end ? `${formatDate(range.start)} – ${formatDate(range.end)}`
+      : range.start ? t('share.from', { date: formatDate(range.start) })
+      : range.end ? t('share.to', { date: formatDate(range.end) })
+      : t('share.all');
+    return share.orders > 0 ? { ...share, period } : null;
+  }, [data, orders, range]);
   const canShare = phase === 'ready' && (yearShare !== null || rangeShare !== null);
-  const [sharing, setSharing] = useState(false);
+  const [sharing, setSharing] = useState<ShareOption['key'] | null>(null);
   useEffect(() => {
-    if (!canShare || orderData.decision) setSharing(false);
+    if (!canShare || orderData.decision) setSharing(null);
   }, [canShare, orderData.decision]);
   const sharedOnOpen = useRef(false);
   const [shareOnOpen, setShareOnOpen] = useState(host.shareOnOpen ?? false);
@@ -135,13 +126,14 @@ export function Dashboard({ host, now = currentTime }: { host: DashboardHost; no
   useEffect(() => {
     if (!shareOnOpen || sharedOnOpen.current || phase === 'loading') return;
     sharedOnOpen.current = true;
-    if (canShare) setSharing(true);
+    if (canShare) setSharing('year');
   }, [shareOnOpen, canShare, phase]);
   const shareOptions = useMemo(() => {
     if (!sharing || !canShare) return null;
     const options: ShareOption[] = [];
     if (yearShare) options.push({ key: 'year', label: t('share.period.year', { year: yearShare.year }), data: yearShare.data });
     if (rangeShare) options.push({ key: 'range', label: t('share.period.range'), data: rangeShare });
+    if (sharing === 'range') options.reverse();
     return options;
   }, [sharing, canShare, yearShare, rangeShare]);
   const context = useMemo(() => {
@@ -153,15 +145,48 @@ export function Dashboard({ host, now = currentTime }: { host: DashboardHost; no
       // The clicked row unmounts with the tab; keep focus on the tab it led to.
       tabRefs.current.orders?.focus();
     };
-    return { data, orders, range, selection, setSelection, resetRange: () => setSelection(ALL_TIME), now: clock, refresh: orderData.refresh, ordersFilter, showOrders, yearShare, shareStyle, openShare: () => setSharing(true) };
-  }, [data, orders, range, selection, clock, ordersFilter, yearShare, shareStyle]);
+    return { data, orders, range, selection, setSelection, resetRange: () => setSelection(ALL_TIME), now: clock, refresh: needsSource ? () => setShowRefreshHelp(true) : orderData.refresh, ordersFilter, showOrders, yearShare, shareStyle, openShare: () => setSharing('year') };
+  }, [data, orders, range, selection, clock, ordersFilter, yearShare, shareStyle, needsSource]);
 
   const stamp = data?.cachedAt ?? data?.fetchedAt;
-  const progressText =
-    progress !== null ? t('dash.progress', { count: progress })
-    : scanning ? t('dash.connecting')
-    : undefined;
-  const status = refreshing ? (progressText ?? t('dash.refreshing')) : notice?.text;
+  const busy = phase === 'loading' || refreshing;
+  const panelTools = (
+    <>
+      <ThemeToggle />
+      {inSidePanel && host.openInTab && (
+        <Button variant="outline" className="p-1.5" aria-label={t('dash.openInTab')} title={scanning || refreshing ? t('dash.waitForTab') : t('dash.openInTab')}
+          disabled={busy} aria-describedby={scanning || refreshing ? 'scan-tab-hint' : undefined} onClick={openInTab}>
+          <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="size-4">
+            <path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3" />
+          </svg>
+        </Button>
+      )}
+    </>
+  );
+  const scanStatus = (scanning || refreshing) && (
+    <ScanStatus progress={progress} stalled={stalled} refreshing={refreshing} saving={orderData.saving}
+      inPanel={inSidePanel && !!host.openInTab} onStop={orderData.stop} />
+  );
+  const decision = orderData.decision && <AccountDecisionDialog {...orderData.decision} />;
+
+  if (scanning || phase === 'stopped') {
+    return (
+      <div className="flex min-h-dvh flex-col bg-bg text-fg">
+        <header className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+          <Logo />
+          <div className="flex items-center gap-3">{panelTools}</div>
+        </header>
+        <main className="flex flex-1 flex-col justify-center px-4 pt-3 pb-12">
+          {scanStatus || (
+            <StateMessage title={t('dash.stop.title')} message={t('dash.stop.message')}
+              action={{ label: t('dash.stop.retry'), onClick: orderData.refresh }} />
+          )}
+          {openTabError && <p role="alert" className="mt-3 text-center text-sm text-bad">{t('dash.openInTabError')}</p>}
+        </main>
+        {decision}
+      </div>
+    );
+  }
 
   if (phase === 'changed') {
     return (
@@ -171,20 +196,26 @@ export function Dashboard({ host, now = currentTime }: { host: DashboardHost; no
     );
   }
 
+  const refreshHelp = (
+    <span>
+      {t('dash.reconnect')} <a className="font-medium text-accent-text underline underline-offset-2" target="_blank" rel="noopener noreferrer" href={getHomeUrl()}>{t('dash.shopee')}</a>
+    </span>
+  );
   let content;
   if (phase === 'loading') {
-    content = (
-      <>
-        <OverviewSkeleton message={progressText} />
-        {stalled && <p className="mt-3 text-sm text-warn-fg">{t('dash.stalled')}</p>}
-      </>
-    );
+    content = stalled
+      ? <StateMessage title={t('dash.slowOpen')} message={t('dash.error.startup')} />
+      : <OverviewSkeleton />;
   } else if (phase === 'error') {
-    content = (
+    content = needsSource ? (
+      <StateMessage tone="error" title={t('dash.error.title')} message={<>{orderData.error} {refreshHelp}</>} />
+    ) : (
       <StateMessage tone="error" title={t('dash.error.title')} message={orderData.error} action={{ label: t('dash.error.retry'), onClick: orderData.refresh }} />
     );
   } else if (phase === 'empty' || !context) {
-    content = (
+    content = needsSource ? (
+      <StateMessage title={t('dash.empty.title')} message={refreshHelp} />
+    ) : (
       <StateMessage title={t('dash.empty.title')} message={t('dash.empty.message')} action={{ label: t('dash.empty.action'), onClick: orderData.refresh }} />
     );
   } else {
@@ -235,15 +266,20 @@ export function Dashboard({ host, now = currentTime }: { host: DashboardHost; no
 
         <div className="col-span-full row-start-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-3 pb-3 @3xl:row-start-2 @3xl:pt-0 @6xl:[grid-column:3] @6xl:justify-end @6xl:row-start-1 @6xl:p-3">
           <RangePicker value={selection} onChange={setSelection} years={years} now={clock} />
-          {/* Under 28rem (side panel) the label hides so the update time fits on the same row. */}
-          <Button variant="outline" className="inline-flex items-center gap-1.5 @max-md:p-1.5" title={t('dash.refresh')} disabled={phase === 'loading' || refreshing} onClick={orderData.refresh}>
-            <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={`size-4 ${refreshing ? 'motion-safe:animate-spin' : ''}`}>
-              <path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" />
-            </svg>
-            <span className="@max-md:sr-only">{t('dash.refresh')}</span>
-          </Button>
+          {needsSource ? (phase === 'ready' && (
+            <Button variant="outline" aria-expanded={showRefreshHelp} onClick={() => setShowRefreshHelp(!showRefreshHelp)}>
+              {t('dash.howToRefresh')}
+            </Button>
+          )) : (
+            <Button variant="outline" className="inline-flex items-center gap-1.5 @max-md:p-1.5" title={t('dash.refresh')} disabled={busy} onClick={orderData.refresh}>
+              <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={`size-4 ${refreshing ? 'motion-safe:animate-spin' : ''}`}>
+                <path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" />
+              </svg>
+              <span className="@max-md:sr-only">{t('dash.refresh')}</span>
+            </Button>
+          )}
           {canShare && (
-            <Button variant="solid" className="inline-flex items-center gap-1.5" onClick={() => setSharing(true)}>
+            <Button variant="solid" className="inline-flex items-center gap-1.5" onClick={() => setSharing(selection.preset === 'all' ? 'year' : 'range')}>
               <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="size-4">
                 <path d="M2.5 5.5a1 1 0 0 1 1-1h2l1-1.5h3l1 1.5h2a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z" />
                 <circle cx="8" cy="8.5" r="2.25" />
@@ -251,26 +287,28 @@ export function Dashboard({ host, now = currentTime }: { host: DashboardHost; no
               {t('share.open')}
             </Button>
           )}
-          <div className="order-2 flex flex-col text-xs text-muted @3xl:order-none">
+          <div className="order-2 flex min-w-0 flex-col text-xs wrap-anywhere text-muted @3xl:order-none">
+            {accountName && notice?.kind !== 'error' && <span className="max-w-52 truncate font-medium text-fg @2xl:hidden" title={accountName}>{accountName}</span>}
             {stamp && <span>{formatUpdated(stamp, clock)}</span>}
-            <span role="status" className={notice?.kind === 'error' ? 'text-bad' : undefined}>{status}</span>
+            {!refreshing && <span role="status" className={notice?.kind === 'error' ? 'text-bad' : undefined}>
+              {notice?.text}
+              {notice?.kind === 'error' && data && <span className="block font-medium">{t('dash.saved')}{accountName && ` · ${accountName}`}</span>}
+            </span>}
           </div>
+          {needsSource && showRefreshHelp && phase === 'ready' && (
+            <div className="order-last basis-full rounded-lg bg-card p-3 text-sm text-muted">{refreshHelp}</div>
+          )}
+          {scanStatus}
           {openTabError && <p role="alert" className="basis-full text-sm text-bad">{t('dash.openInTabError')}</p>}
         </div>
 
         <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-3 justify-self-end px-4 py-3 @3xl:col-start-3 @6xl:col-start-4">
           {data?.user && <AccountChip user={data.user} />}
-          <ThemeToggle />
-          {inSidePanel && host.openInTab && (
-            <Button variant="outline" className="p-1.5" aria-label={t('dash.openInTab')} title={t('dash.openInTab')} onClick={openInTab}>
-              <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="size-4">
-                <path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3" />
-              </svg>
-            </Button>
-          )}
+          {panelTools}
         </div>
 
         <main
+          ref={mainRef}
           // relative: absolute children (sr-only labels) must be clipped here, or they stretch the page and add a 2nd scrollbar.
           className="relative col-span-full row-start-4 min-h-0 min-w-0 overflow-y-auto px-4 pb-8 pt-2 outline-none @3xl:row-start-3 @3xl:px-6 @6xl:row-start-2"
         >
@@ -282,8 +320,8 @@ export function Dashboard({ host, now = currentTime }: { host: DashboardHost; no
           ))}
         </main>
       </Tabs>
-      {orderData.decision && <AccountDecisionDialog {...orderData.decision} />}
-      {shareOptions && !orderData.decision && <ShareDialog options={shareOptions} hasAccount={accountName !== ''} style={shareStyle} onStyle={setShareStyle} onClose={() => setSharing(false)} />}
+      {decision}
+      {shareOptions && !orderData.decision && <ShareDialog key={accountName} options={shareOptions} accountName={accountName} avatarUrl={data?.user?.avatar} style={shareStyle} onStyle={setShareStyle} onClose={() => setSharing(null)} />}
     </div>
   );
 }

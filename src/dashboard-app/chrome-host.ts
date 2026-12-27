@@ -147,6 +147,7 @@ async function assertSourceTab(tabId: number | undefined): Promise<number> {
 
 export const chromeHost: DashboardHost = {
   scanOnOpen: false,
+  get hasSource() { return sourceTabId !== undefined; },
   shareOnOpen: false,
   launch,
 
@@ -188,15 +189,17 @@ export const chromeHost: DashboardHost = {
     return cached ? mergeOrderData(null, cached, new Date(cached.cachedAt ?? cached.fetchedAt)).data : null;
   },
 
-  async refresh(onProgress, decide, signal) {
+  async refresh(onProgress, decide, signal, onSaving) {
     const tabId = await assertSourceTab(sourceTabId);
     const scan = await navigator.locks.request(CACHE_LOCK, async () => {
+      signal?.throwIfAborted();
       const stored = await chrome.storage.local.get(SCAN_STATE);
       const state = { ...initialState(), ...(stored[SCAN_STATE] as ScanState | undefined) };
       const next = { ...state, sequence: state.sequence + 1 };
       await chrome.storage.local.set({ [SCAN_STATE]: next });
       return { tabId, sequence: next.sequence, accountSequence: next.accountSequence, id: crypto.randomUUID() };
     });
+    signal?.throwIfAborted();
     let active = true;
     const listener = async (
       message: { source?: string; type?: string; count?: number; scanId?: string },
@@ -250,6 +253,8 @@ export const chromeHost: DashboardHost = {
           const id = String(o.orderId);
           versions.set(id, Math.max(versions.get(id) ?? 0, scan.sequence));
         }
+        signal?.throwIfAborted();
+        onSaving?.();
         await chrome.storage.local.set({
           [STORAGE_KEYS.STATS]: merged.data,
           [SCAN_STATE]: {

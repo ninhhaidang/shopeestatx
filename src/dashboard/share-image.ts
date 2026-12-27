@@ -28,6 +28,7 @@ export interface ShareData {
   orders: number;
   /** Set when the image sums up one calendar year: the header and hero say so. */
   year?: number;
+  period?: string;
   /** The Shopee membership tier the orders meet (estimated), printed as a badge; null below Bạc. */
   tier: Tier | null;
   /** The Shopee account, when the user chose to show it: drawn in place of the wordmark. */
@@ -72,6 +73,22 @@ function figures(data: ShareData): [string, string][] {
     [t('dash.overview.orders'), orders > 0 ? t('popup.orders', { n: orders.toLocaleString('vi-VN') }) : null],
   ];
   return all.filter((figure): figure is [string, string] => figure[1] !== null).slice(0, 4);
+}
+
+export function accountDescription(account: ShareData['account']) {
+  if (!account) return t('share.anonymous');
+  const key = !account.avatar ? 'share.withName' : account.image ? 'share.withAvatar' : 'share.withInitial';
+  return t(key, { name: account.name });
+}
+
+export function shareDescription(data: ShareData) {
+  return [
+    data.year ? t('share.period.year', { year: data.year }) : data.period,
+    `${t('stats.netSpend')} ${formatCurrency(data.stats.netSpend)}`,
+    ...figures(data).map(([label, value]) => `${label} ${value}`),
+    data.tier && t('share.image.tier', { tier: t(`share.tier.${data.tier}`) }),
+    accountDescription(data.account),
+  ].filter(Boolean).join('. ');
 }
 
 /** Each tier in a soft two-tone of its material (light to deep), the ink that reads on it, and its small stone. */
@@ -352,7 +369,8 @@ export function drawShareImage(canvas: HTMLCanvasElement, data: ShareData, templ
   ctx.textAlign = 'left';
   ctx.fillStyle = look.muted;
   ctx.font = `500 ${34 * u}px ${FONT}`;
-  ctx.fillText(data.year ? t('share.image.netSpendYear', { year: data.year }) : t('stats.netSpend'), left, y + 34 * u, inner);
+  const spendLabel = data.year ? t('share.image.netSpendYear', { year: data.year }) : t('stats.netSpend');
+  ctx.fillText(data.period ? `${spendLabel} · ${data.period}` : spendLabel, left, y + 34 * u, inner);
   ctx.fillStyle = look.fg;
   const amount = formatCurrency(data.stats.netSpend);
   fit(ctx, amount, inner, 152 * u, 700);

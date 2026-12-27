@@ -94,6 +94,7 @@ export function MonthChart({ title, points, active, onSelect, formatValue, forma
   const { plotH, step, barW, ticks, y, years, peak, average } = geometry;
   const centre = (i: number) => LEFT + i * step + step / 2;
   const baseline = TOP + plotH;
+  const labelEvery = Math.max(1, Math.ceil(22 / step));
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (points.length === 0) {
@@ -178,7 +179,7 @@ export function MonthChart({ title, points, active, onSelect, formatValue, forma
                   opacity={active[i] ? 1 : 0.28}
                 />
               )}
-              {step >= 22 && (
+              {(points.length - 1 - i) % labelEvery === 0 && (
                 <text x={centre(i)} y={baseline + 15} textAnchor="middle" fontSize={10} fill="var(--muted)">{p.month}</text>
               )}
             </g>

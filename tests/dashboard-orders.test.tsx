@@ -176,6 +176,7 @@ describe('Đơn hàng: tìm kiếm và lọc', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Lọc theo shop' }), 'a - Alpha');
     expect(ids()).toEqual(['1001', '1003']);
 
+    expect(screen.getByText('Số đơn theo trạng thái trong 2 kết quả đang lọc')).toBeVisible();
     // The chips count what the other filters leave: no cancelled order from this shop.
     await user.click(chips.getByRole('button', { name: 'Đã hủy 0' }));
     expect(screen.getByText('Không tìm thấy đơn hàng nào')).toBeInTheDocument();
@@ -261,6 +262,7 @@ describe('Đơn hàng: phân trang', () => {
 
     await user.click(screen.getByRole('button', { name: 'Trang sau' }));
     expect(screen.getByText('Hiển thị 21–40 trong tổng số 45 đơn')).toBeInTheDocument();
+    expect(screen.getByRole('table')).toHaveFocus();
     expect(screen.getByRole('link', { name: '1120' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Trang 3' }));
@@ -521,6 +523,8 @@ describe('Đơn hàng: xuất dữ liệu', () => {
     expect(print).toHaveBeenCalledOnce();
     expect(printed).toContain('1001');
     expect(printed).toContain('1003');
+    expect(printed).toContain('Shop · a - Alpha');
+    expect(printed).toContain('Chi tiết · Tai nghe (SL: 1)');
     expect(printed).not.toContain('1002');
     expect(document.getElementById('orders-print')).toBeNull();
   });

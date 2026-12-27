@@ -40,6 +40,18 @@ beforeEach(() => {
 });
 
 describe('Phân tích: thói quen và sản phẩm', () => {
+  it('keeps current budget and history cards when the chosen period has no orders', async () => {
+    const { user } = await openAnalysis();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Khoảng thời gian' }), 'last7days');
+    expect(screen.getByText('Không có đơn hàng trong khoảng này')).toBeVisible();
+    expect(screen.getByText('Chưa thiết lập ngân sách')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Phân tích chi tiêu' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Shop thân thiết' })).toBeVisible();
+    expect(screen.queryByText('Ngày hay nhận hàng')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Xem tất cả' }));
+    expect(screen.getByText('Ngày hay nhận hàng')).toBeVisible();
+  });
+
   it('shows the busiest weekday and hour, month streak and daily spend', async () => {
     await openAnalysis();
 

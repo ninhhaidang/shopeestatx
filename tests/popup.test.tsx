@@ -9,7 +9,6 @@ import { mockColorScheme } from './support/match-media';
 
 function makeHost(overrides: Partial<PopupHost> = {}): PopupHost {
   return {
-    getUser: vi.fn().mockResolvedValue(null),
     getCache: vi.fn().mockResolvedValue(null),
     isOnShopee: vi.fn().mockResolvedValue(true),
     startAnalysis: vi.fn().mockResolvedValue(undefined),
@@ -30,19 +29,31 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Popup', () => {
-  it('greets the cached user by name', async () => {
-    const host = makeHost({ getUser: vi.fn().mockResolvedValue({ name: 'minh_anh' }) });
+  it('identifies the saved account rather than the active login', async () => {
+    const host = makeHost({ getCache: vi.fn().mockResolvedValue({ user: { name: 'minh_anh' }, orders: 1, updatedAt: '2026-11-17T10:00:00Z' }) });
     renderSurface(<Popup host={host} />);
 
     expect(await screen.findByText('minh_anh')).toBeInTheDocument();
-    expect(screen.getByText(/Xin chào/)).toBeInTheDocument();
+    expect(screen.getByText(/Tài khoản của dữ liệu đã lưu/)).toBeInTheDocument();
+  });
+
+  it('retries a storage failure without implying the history is empty', async () => {
+    const getCache = vi.fn().mockRejectedValueOnce(new Error('unavailable'))
+      .mockResolvedValue({ user: { name: 'demo' }, orders: 4, updatedAt: '2026-11-17T10:00:00Z' });
+    const { user } = renderSurface(<Popup host={makeHost({ getCache })} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Chưa đọc được lịch sử');
+    expect(screen.queryByText(/tiện ích đọc lịch sử đơn hàng/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Bắt đầu phân tích' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Đọc lại lịch sử' }));
+    expect(await screen.findByText('demo')).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('introduces the product when there is no cached user', async () => {
     renderSurface(<Popup host={makeHost()} />);
 
     expect(await screen.findByText('Phân tích chi tiêu thông minh')).toBeInTheDocument();
-    expect(screen.queryByText(/Xin chào/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Tài khoản của dữ liệu đã lưu/)).not.toBeInTheDocument();
   });
 
   it('keeps the start button disabled while the tab check is pending', () => {
@@ -152,7 +163,6 @@ describe('Popup', () => {
   it('summarises the cached orders and opens the dashboard on them without scanning', async () => {
     const now = new Date('2026-11-17T12:00:00Z');
     const host = makeHost({
-      getUser: vi.fn().mockResolvedValue({ name: 'minh_anh' }),
       getCache: vi.fn().mockResolvedValue({ orders: 1234, updatedAt: '2026-11-17T10:00:00Z' }),
     });
     const { user } = renderSurface(<Popup host={host} now={now} />);

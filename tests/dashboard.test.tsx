@@ -164,6 +164,13 @@ describe('Tổng quan', () => {
     });
     try {
       const { user } = renderDashboard();
+      await screen.findByRole('heading', { name: 'Chi tiêu theo tháng' });
+      const chart = screen.getByRole('img', { name: /Biểu đồ cột/ });
+      await waitFor(() => expect(chart).toHaveAttribute('width', '300'));
+      const labels = chart.querySelectorAll('text[font-size="10"]');
+      expect(labels.length).toBeGreaterThan(1);
+      expect(labels.length).toBeLessThan(15);
+      expect(labels[labels.length - 1]).toHaveTextContent('10');
       await user.click(await screen.findByRole('radio', { name: 'Bảng số liệu' }));
 
       const headers = within(screen.getByRole('region', { name: 'Chi tiêu theo tháng' })).getAllByRole('columnheader').map(th => th.textContent);
@@ -297,6 +304,7 @@ describe('Tổng quan', () => {
     const dialog = within(screen.getByRole('dialog', { name: 'Tạo ảnh khoe' }));
     await user.click(dialog.getByRole('radio', { name: 'Tên' }));
     await user.click(dialog.getByRole('button', { name: 'Sao chép ảnh' }));
+    expect(dialog.getByRole('status')).toHaveTextContent('Đang sao chép ảnh');
     await user.click(dialog.getByRole('radio', { name: 'Ẩn' }));
 
     await act(async () => finish());
@@ -542,6 +550,26 @@ describe('Tổng quan', () => {
     dialog = within(screen.getByRole('dialog', { name: 'Tạo ảnh khoe' }));
     expect(dialog.getByRole('radio', { name: 'Giáng sinh' })).toBeChecked();
     expect(dialog.getByRole('radio', { name: 'Story 9:16' })).toBeChecked();
+  });
+
+  it('defaults the toolbar to the selected month and keeps quick saves and reopened dialogs anonymous', async () => {
+    const { user } = renderDashboard(makeHost({ loadCached: async () => makeData(ORDERS, { user: { username: 'demo', avatar: '' } }) }));
+    await screen.findByTestId('net-spend');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Khoảng thời gian' }), 'thisMonth');
+    await user.click(screen.getByRole('button', { name: 'Tạo ảnh khoe' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByRole('radio', { name: 'Khoảng đang chọn' })).toBeChecked();
+    expect(dialog.getByRole('img')).toHaveAccessibleName(/1\/10\/2026.*31\/10\/2026.*450\.000.*Ẩn tài khoản/);
+    await user.click(dialog.getByRole('radio', { name: 'Tên' }));
+    expect(dialog.getByRole('img')).toHaveAccessibleName(/Hiện tên demo/);
+    await user.keyboard('{Escape}');
+    const card = within(screen.getByRole('region', { name: 'Tổng kết Shopee 2026 của bạn' }));
+    expect(card.getByRole('img')).toHaveAccessibleName(/Năm 2026.*750\.000.*Ẩn tài khoản/);
+    await user.click(card.getByRole('button', { name: 'Lưu ảnh' }));
+    expect(shareImage.downloadShareImage.mock.calls.at(-1)?.[0].account).toBeFalsy();
+    await user.click(card.getByRole('button', { name: 'Tuỳ chỉnh…' }));
+    expect(screen.getByRole('radio', { name: 'Năm 2026' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Ẩn' })).toBeChecked();
   });
 
   it('puts the account on the image only when chosen, and offers it only when the orders have one', async () => {
@@ -857,6 +885,19 @@ describe('tải dữ liệu', () => {
     expect(screen.queryByText('Chi tiêu ròng')).not.toBeInTheDocument();
   });
 
+  it('also explains a stalled launch before a scan starts', async () => {
+    vi.useFakeTimers();
+    try {
+      const host = makeHost({ launch: new Promise(() => {}) });
+      renderDashboard(host);
+      await act(() => vi.advanceTimersByTimeAsync(30_000));
+      expect(screen.getByText('Mở dữ liệu lâu hơn dự kiến')).toBeVisible();
+      expect(host.refresh).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('reports scan progress with the number of orders fetched', async () => {
     let report!: (n: number) => void;
     const host = makeHost({
@@ -884,6 +925,81 @@ describe('tải dữ liệu', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('keeps the scan in the panel, stops immediately and ignores late results on retry', async () => {
+    let finish!: (value: { data: OrderData; added: number }) => void;
+    let retry!: (value: { data: OrderData; added: number }) => void;
+    const refresh = vi.fn<DashboardHost['refresh']>()
+      .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
+      .mockImplementationOnce(() => new Promise(resolve => { retry = resolve; }));
+    const openInTab = vi.fn();
+    const { user } = renderDashboard(makeHost({ scanOnOpen: true, refresh, inSidePanel: async () => true, openInTab }));
+    const expand = await screen.findByRole('button', { name: 'Mở toàn màn hình' });
+    expect(expand).toBeDisabled();
+    expect(expand).toHaveAccessibleDescription(/sau khi quét xong/);
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(screen.getByRole('progressbar')).not.toHaveAttribute('aria-valuenow');
+    await user.click(expand);
+    expect(openInTab).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Dừng quét' }));
+    expect(refresh.mock.calls[0][2]?.aborted).toBe(true);
+    expect(screen.getByText('Đã dừng quét')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Quét lại từ đầu' }));
+    expect(refresh.mock.calls[1][2]?.aborted).toBe(false);
+    await act(async () => {
+      refresh.mock.calls[1][0](20);
+      refresh.mock.calls[0][0](99);
+      finish({ data: DATA, added: 1 });
+    });
+    expect(screen.getByText('Đã tải 20 đơn hàng...')).toBeVisible();
+    expect(screen.queryByTestId('net-spend')).toBeNull();
+    act(() => refresh.mock.calls[1][3]?.());
+    expect(screen.queryByRole('button', { name: 'Dừng quét' })).toBeNull();
+    expect(screen.getByText('Đang lưu kết quả…')).toBeVisible();
+    await act(async () => retry({ data: DATA, added: 1 }));
+    expect(hero()).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Mở toàn màn hình' })).toBeEnabled();
+  });
+
+  it('shows elapsed time and slow refresh above saved data, then allows stopping with the keyboard', async () => {
+    const refresh = vi.fn<DashboardHost['refresh']>(() => new Promise(() => {}));
+    const { user } = renderDashboard(makeHost({ refresh }));
+    await screen.findByTestId('net-spend');
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Làm mới' }));
+      await act(() => vi.advanceTimersByTimeAsync(30_000));
+      expect(screen.getByText('00:30')).toBeVisible();
+      expect(screen.getByText(/Vẫn đang chờ Shopee/)).toBeVisible();
+      act(() => refresh.mock.calls[0][0](42));
+      expect(screen.queryByText(/Vẫn đang chờ Shopee/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+    screen.getByRole('button', { name: 'Dừng quét' }).focus();
+    await user.keyboard('{Enter}');
+    expect(refresh.mock.calls[0][2]?.aborted).toBe(true);
+    expect(screen.getByRole('button', { name: 'Làm mới' })).toBeEnabled();
+    expect(hero()).toHaveTextContent(/1\.300\.000/);
+    expect(screen.getByText(/Đã dừng quét/)).toBeVisible();
+  });
+
+  it('identifies the cached account and gives Vietnamese guidance when the new scan fails', async () => {
+    renderDashboard(makeHost({
+      scanOnOpen: true,
+      refresh: vi.fn().mockRejectedValue(new Error('Failed to fetch orders (HTTP 503)')),
+      loadCached: async () => makeData(ORDERS, { user: { username: 'saved_user', avatar: '' } }),
+    }));
+    expect(await screen.findByText(/Đang xem dữ liệu đã lưu · saved_user/)).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent(/Hãy thử lại sau/);
+  });
+
+  it('aborts an unfinished scan on unmount', () => {
+    const refresh = vi.fn<DashboardHost['refresh']>(() => new Promise(() => {}));
+    const { unmount } = renderDashboard(makeHost({ scanOnOpen: true, refresh }));
+    unmount();
+    expect(refresh.mock.calls[0][2]?.aborted).toBe(true);
   });
 
   it('opens straight into a scan when launched from the popup', async () => {
@@ -1066,6 +1182,15 @@ describe('tải dữ liệu', () => {
 });
 
 describe('làm mới', () => {
+  it('gives saved dashboards a way to reconnect instead of starting a scan without a source', async () => {
+    const host = makeHost({ hasSource: false });
+    const { user } = renderDashboard(host);
+    await user.click(await screen.findByRole('button', { name: 'Cách cập nhật' }));
+    expect(screen.getByRole('link', { name: 'Mở Shopee' })).toHaveAttribute('href', 'https://shopee.vn');
+    expect(screen.queryByRole('button', { name: 'Làm mới' })).toBeNull();
+    expect(host.refresh).not.toHaveBeenCalled();
+  });
+
   it('shows when the data was updated', async () => {
     renderDashboard();
     expect(await screen.findByText('Cập nhật: 2 giờ trước')).toBeInTheDocument();

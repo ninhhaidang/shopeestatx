@@ -206,7 +206,7 @@ describe('Export Functions', () => {
 
       await exportToExcel([order]);
 
-      expect(window.alert).toHaveBeenCalledWith('Failed to export Excel. Please try again.');
+      expect(window.alert).toHaveBeenCalledWith('Không thể tạo tệp Excel. Hãy thử lại hoặc chọn CSV.');
       expect(consoleError).toHaveBeenCalledWith('Export failed:', error);
       expect(downloads).toEqual([]);
       expect(blobs).toEqual([]);
@@ -223,7 +223,7 @@ describe('Export Functions', () => {
         const { exportToExcel: exportFreshExcel } = await import('../src/dashboard/export');
         await exportFreshExcel([order]);
 
-        expect(window.alert).toHaveBeenCalledWith('Failed to export Excel. Please try again.');
+        expect(window.alert).toHaveBeenCalledWith('Không thể tạo tệp Excel. Hãy thử lại hoặc chọn CSV.');
         expect(consoleError).toHaveBeenCalledWith('Export failed:', expect.any(Error));
         expect(downloads).toEqual([]);
         expect(blobs).toEqual([]);

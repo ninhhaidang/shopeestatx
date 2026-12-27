@@ -1,10 +1,12 @@
 import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogTitle } from '@ui-sdk/react/dialog';
 import { SegmentedControl, SegmentedControlItem } from '@ui-sdk/react/segmented-control';
-import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import {
   copyShareImage,
   downloadShareImage,
   drawShareImage,
+  shareDescription,
+  accountDescription,
   SHARE_RATIOS,
   SHARE_TEMPLATES,
   type ShareData,
@@ -13,7 +15,7 @@ import {
 } from '../../../dashboard/share-image.js';
 import { t } from '../../../i18n/index.js';
 import { Button } from '../../../ui/components/Button';
-import { SHARE_ACCOUNT_MODES, type ShareStyle } from '../../share-style';
+import { SHARE_ACCOUNT_MODES, type ShareAccountMode, type ShareStyle } from '../../share-style';
 
 const RATIOS = Object.keys(SHARE_RATIOS) as ShareRatio[];
 
@@ -54,7 +56,7 @@ export function useShareCanvas(canvas: RefObject<HTMLCanvasElement | null>, data
 function Thumbnail({ data, template, ratio }: { data: ShareData; template: ShareTemplate; ratio: ShareRatio }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useShareCanvas(canvas, data, template, ratio, 0.12);
-  return <canvas ref={canvas} aria-hidden="true" className="h-14 w-auto max-w-full rounded-sm shadow-sm" />;
+  return <canvas ref={canvas} aria-hidden="true" className="h-14 w-auto max-w-full rounded-sm md:h-10 shadow-sm" />;
 }
 
 /** The artworks as live thumbnails of this very image: a grid, or one scrolling row on narrow screens (side panel). */
@@ -95,32 +97,58 @@ export interface ShareOption {
   data: ShareData;
 }
 
-/**
- * Pick a period, an artwork and a size, see it, copy or download it. The image only goes to the clipboard or the computer.
- * The artwork, size and account display are the dashboard's remembered `style`; changing them updates it.
- * The account choice shows only when the orders came with a Shopee account (`hasAccount`).
- */
-export function ShareDialog({ options, hasAccount, style, onStyle, onClose }: { options: ShareOption[]; hasAccount: boolean; style: ShareStyle; onStyle: (next: ShareStyle) => void; onClose: () => void }) {
+function useCorsImage(src: string | undefined): HTMLImageElement | null {
+  const [image, setImage] = useState<HTMLImageElement | null>(null);
+  useEffect(() => {
+    setImage(null);
+    if (!src) return;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => setImage(img);
+    img.src = src;
+    return () => {
+      img.onload = null;
+    };
+  }, [src]);
+  return image?.src === src ? image : null;
+}
+
+interface ShareDialogProps {
+  options: ShareOption[];
+  accountName: string;
+  avatarUrl?: string;
+  style: ShareStyle;
+  onStyle: (next: ShareStyle) => void;
+  onClose: () => void;
+}
+
+export function ShareDialog({ options, accountName, avatarUrl, style, onStyle, onClose }: ShareDialogProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [period, setPeriod] = useState(options[0].key);
   const { template, ratio } = style;
   const setTemplate = (next: ShareTemplate) => onStyle({ ...style, template: next });
   const setRatio = (next: ShareRatio) => onStyle({ ...style, ratio: next });
-  const [copied, setCopied] = useState<'done' | 'failed' | null>(null);
+  const [copied, setCopied] = useState<'pending' | 'done' | 'failed' | null>(null);
   const copyGeneration = useRef(0);
-  const data = (options.find(o => o.key === period) ?? options[0]).data;
+  const [account, setAccount] = useState<ShareAccountMode>('none');
+  const avatar = useCorsImage(account === 'avatar' ? avatarUrl : undefined);
+  const selected = options.find(o => o.key === period) ?? options[0];
+  const data = useMemo(() => ({
+    ...selected.data,
+    account: accountName && account !== 'none' ? { name: accountName, avatar: account === 'avatar', image: avatar } : null,
+  }), [selected.data, account, accountName, avatar]);
 
   useShareCanvas(canvas, data, template, ratio);
   useLayoutEffect(() => {
     copyGeneration.current++;
     setCopied(null);
     return () => { copyGeneration.current++; };
-  }, [data, template, ratio, style.account]);
+  }, [data, template, ratio, account]);
 
   const copy = () => {
     if (!canvas.current) return;
     const generation = ++copyGeneration.current;
-    setCopied(null);
+    setCopied('pending');
     const finish = (result: 'done' | 'failed') => {
       if (copyGeneration.current === generation) setCopied(result);
     };
@@ -130,35 +158,41 @@ export function ShareDialog({ options, hasAccount, style, onStyle, onClose }: { 
   return (
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogBackdrop className="fixed inset-0 bg-black/50" />
-      <DialogContent className="fixed inset-0 m-auto h-fit max-h-[calc(100dvh-2rem)] w-[min(56rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-line bg-card p-0 text-fg">
-        {/* minmax(0,…) and min-w-0: the scrolling thumbnail row must not widen the dialog. */}
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-5 p-5 @container md:grid-cols-[minmax(0,1fr)_17rem]">
-          <div className="flex min-h-64 items-center justify-center rounded-xl bg-bg p-3">
-            <canvas ref={canvas} aria-label={t('share.preview')} className="max-h-[62vh] w-auto max-w-full rounded-md shadow-md" />
+      <DialogContent className="fixed inset-0 m-auto flex h-fit max-h-[calc(100dvh-1rem)] w-[min(56rem,calc(100vw-1rem))] flex-col overflow-hidden rounded-2xl border border-line bg-card p-0 text-fg">
+        <header className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 py-2">
+          <DialogTitle className="text-lg font-semibold">{t('share.title')}</DialogTitle>
+          <DialogClose render={<Button variant="outline" />}>{t('share.close')}</DialogClose>
+        </header>
+        <div className="grid min-h-0 grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto p-3 md:grid-cols-[minmax(0,1fr)_21rem] md:p-5">
+          <div className="flex items-center justify-center rounded-xl bg-bg p-2 md:sticky md:top-0 md:max-h-[calc(100dvh-13rem)]">
+            <canvas ref={canvas} role="img" aria-label={shareDescription(data)} className="max-h-[32dvh] w-auto max-w-full rounded-md shadow-md md:max-h-[55dvh]" />
           </div>
-          <div className="flex min-w-0 flex-col gap-4">
-            <DialogTitle className="text-lg font-semibold">{t('share.title')}</DialogTitle>
+          <div className="flex min-w-0 flex-col gap-4 md:gap-3">
             {options.length > 1 && (
-              <Choice label={t('share.period')} options={options.map(o => o.key)} value={period} onChange={setPeriod} name={key => options.find(o => o.key === key)!.label} />
+              <Choice label={t('share.period')} options={options.map(o => o.key)} value={selected.key} onChange={setPeriod} name={key => options.find(o => o.key === key)!.label} />
             )}
-            <TemplatePicker data={data} ratio={ratio} value={template} onChange={setTemplate} />
+            {accountName && (
+              <Choice label={t('share.account')} options={SHARE_ACCOUNT_MODES} value={account} onChange={setAccount} name={o => t(`share.account.${o}`)} />
+            )}
             <div>
               <Choice label={t('share.ratio')} options={RATIOS} value={ratio} onChange={setRatio} name={o => t(`share.ratio.${o}`)} />
               <p className="mt-1.5 text-xs text-muted">
                 {t(`share.ratio.${ratio}.use`)} <span className="num">{SHARE_RATIOS[ratio].join(' × ')} px</span>
               </p>
             </div>
-            {hasAccount && (
-              <Choice label={t('share.account')} options={SHARE_ACCOUNT_MODES} value={style.account} onChange={account => onStyle({ ...style, account })} name={o => t(`share.account.${o}`)} />
-            )}
-            <div className="mt-auto flex flex-col gap-2">
-              <p role="status" className={`text-sm ${copied === 'failed' ? 'text-bad' : 'text-good'}`}>{copied && t(`share.copy.${copied}`)}</p>
-              <Button onClick={() => canvas.current && downloadShareImage(canvas.current)}>{t('share.download')}</Button>
-              <Button variant="secondary" onClick={() => void copy()}>{t('share.copy')}</Button>
-              <DialogClose render={<Button variant="secondary" />}>{t('share.close')}</DialogClose>
-            </div>
+            <TemplatePicker data={data} ratio={ratio} value={template} onChange={setTemplate} />
           </div>
         </div>
+        <footer className="shrink-0 border-t border-line bg-card px-3 py-3">
+          <p className="mb-2 text-center text-xs text-muted wrap-anywhere">
+            {data.period ?? selected.label} · {accountDescription(data.account)}
+          </p>
+          <p role="status" className={`mb-2 text-center text-sm empty:hidden ${copied === 'failed' ? 'text-bad' : copied === 'pending' ? 'text-muted' : 'text-good'}`}>{copied && t(`share.copy.${copied}`)}</p>
+          <div className="mx-auto grid max-w-md grid-cols-2 gap-2">
+            <Button variant="solid" className="min-h-11" onClick={() => canvas.current && downloadShareImage(canvas.current)}>{t('share.download')}</Button>
+            <Button variant="outline" className="min-h-11" onClick={() => void copy()}>{t('share.copy')}</Button>
+          </div>
+        </footer>
       </DialogContent>
     </Dialog>
   );

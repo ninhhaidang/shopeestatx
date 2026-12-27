@@ -1,7 +1,7 @@
 import { isShopeeTab, type LaunchRequest, getLoginUrl, LAUNCH_REQUEST_PREFIX, STORAGE_KEYS } from '../config.js';
 import { isExcludedOrder } from '../dashboard/order-status.js';
 import type { OrderData } from '../types/index.js';
-import type { PopupHost, PopupUser } from './host';
+import type { PopupHost } from './host';
 import { t } from '../i18n/index.js';
 
 const DASHBOARD = 'dashboard-app/dashboard.html';
@@ -49,32 +49,16 @@ async function removeLaunchRequest(key: string): Promise<void> {
 }
 
 export const chromeHost: PopupHost = {
-  async getUser() {
-    try {
-      const result = await chrome.storage.local.get(STORAGE_KEYS.STATS);
-      const stats = result[STORAGE_KEYS.STATS] as
-        | { user?: { avatar?: string; name?: string; username?: string } }
-        | undefined;
-      const user = stats?.user;
-      const name = user?.username || user?.name;
-      return user && name ? ({ name, avatar: user.avatar } satisfies PopupUser) : null;
-    } catch (error) {
-      console.warn('Failed to load user info from storage:', error);
-      return null;
-    }
-  },
-
   async getCache() {
-    try {
-      const result = await chrome.storage.local.get(STORAGE_KEYS.STATS);
-      const stats = result[STORAGE_KEYS.STATS] as OrderData | undefined;
-      if (!stats?.orders?.length) return null;
-      // Same count as the dashboard's "Số đơn": cancelled, returned and unpaid orders are left out.
-      return { orders: stats.orders.filter((o) => !isExcludedOrder(o)).length, updatedAt: stats.cachedAt ?? stats.fetchedAt };
-    } catch (error) {
-      console.warn('Failed to load cached orders from storage:', error);
-      return null;
-    }
+    const result = await chrome.storage.local.get(STORAGE_KEYS.STATS);
+    const stats = result[STORAGE_KEYS.STATS] as OrderData | undefined;
+    if (!stats?.orders?.length) return null;
+    const name = stats.user?.username || stats.user?.name;
+    return {
+      user: name ? { name, avatar: stats.user?.avatar } : undefined,
+      orders: stats.orders.filter(o => !isExcludedOrder(o)).length,
+      updatedAt: stats.cachedAt ?? stats.fetchedAt,
+    };
   },
 
   async isOnShopee() {

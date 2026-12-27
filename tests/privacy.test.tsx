@@ -16,7 +16,7 @@ describe('Privacy', () => {
     renderSurface(<Privacy />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Chính sách bảo mật' })).toBeInTheDocument();
-    expect(screen.getByText(/Cập nhật lần cuối: 26\/12\/2026/)).toBeInTheDocument();
+    expect(screen.getByText(/Cập nhật lần cuối: 27\/12\/2026/)).toBeInTheDocument();
     expect(screen.getByText('Privacy Policy')).toBeInTheDocument();
   });
 
@@ -58,7 +58,8 @@ describe('Privacy', () => {
     const sharing = screen.getByRole('region', { name: /Xuất và chia sẻ/ });
     expect(sharing).toHaveTextContent('mặc định là «Ẩn»');
     expect(sharing).toHaveTextContent('Ảnh và tên');
-    expect(sharing).toHaveTextContent('nhớ lựa chọn gần nhất');
+    expect(sharing).toHaveTextContent('chỉ nhớ mẫu và tỉ lệ ảnh');
+    expect(sharing).toHaveTextContent('luôn ẩn tài khoản khi lưu nhanh');
     expect(sharing).toHaveTextContent('không thay đổi ảnh đã lưu hoặc đã sao chép');
     expect(sharing).toHaveTextContent('không tự đăng ảnh');
     expect(sharing).toHaveTextContent('including the Limited Use requirements');

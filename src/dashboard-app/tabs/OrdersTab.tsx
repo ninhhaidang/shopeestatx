@@ -1,6 +1,6 @@
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/react/menu';
 import { Toggle, ToggleGroup } from '@ui-sdk/react/toggle';
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { matchesStatusAndSearch, sortOrders } from '../../dashboard/order-query.js';
 import { exportToCSV, exportToExcel } from '../../dashboard/export.js';
@@ -61,6 +61,9 @@ export function OrdersTab() {
   const [sort, setSort] = useState<Sort>({ field: 'deliveryDate', direction: 'desc' });
   const [pageSize, setPageSize] = useState<number | null>(PAGE_SIZES[0]);
   const [requestedPage, setRequestedPage] = useState(1);
+  const list = useRef<HTMLTableElement>(null);
+  const [exportCount, setExportCount] = useState<number | null>(null);
+  const [exportFailed, setExportFailed] = useState(false);
   const [printing, setPrinting] = useState(false);
 
   useEffect(() => setRequestedPage(1), [selection]);
@@ -110,6 +113,11 @@ export function OrdersTab() {
   const pages = pageSize === null ? 1 : Math.max(1, Math.ceil(results.length / pageSize));
   const page = Math.min(requestedPage, pages);
   const from = pageSize === null ? 0 : (page - 1) * pageSize;
+  const changePage = (next: number) => {
+    setRequestedPage(next);
+    list.current?.focus({ preventScroll: true });
+    list.current?.scrollIntoView({ block: 'start' });
+  };
   const pageOrders = pageSize === null ? results : results.slice(from, from + pageSize);
 
   if (orders.length === 0) return <NoOrdersInRange />;
@@ -133,6 +141,17 @@ export function OrdersTab() {
   };
   const sortBy = (field: SortField) =>
     changeFilter(() => setSort(prev => ({ field, direction: prev.field === field && prev.direction === 'asc' ? 'desc' : 'asc' })));
+
+  const downloadExcel = async () => {
+    if (exportCount !== null) return;
+    setExportCount(results.length);
+    setExportFailed(false);
+    try {
+      await exportToExcel(results, () => setExportFailed(true));
+    } finally {
+      setExportCount(null);
+    }
+  };
 
   const statusChip = (code: number | null, label: string, count: number) => {
     const on = status === code;
@@ -183,10 +202,10 @@ export function OrdersTab() {
           />
           {/* One menu instead of three toolbar buttons. */}
           <Menu>
-            <MenuTrigger className={`${control} cursor-pointer whitespace-nowrap @5xl:order-last`}>{t('orders.export')}</MenuTrigger>
+            <MenuTrigger disabled={exportCount !== null} className={`${control} cursor-pointer whitespace-nowrap @5xl:order-last`}>{t('orders.export')}</MenuTrigger>
             <MenuContent side="bottom" align="end" sideOffset={4} className="z-10 flex min-w-40 flex-col gap-1 rounded-xl border border-line bg-card p-1.5 shadow-lg outline-none">
-              <MenuItem disabled={results.length === 0} onSelect={() => exportToExcel(results)} className={exportItem}>{t('export.excel')}</MenuItem>
-              <MenuItem disabled={results.length === 0} onSelect={() => exportToCSV(results)} className={exportItem}>{t('export.csv')}</MenuItem>
+              <MenuItem disabled={results.length === 0} onSelect={downloadExcel} className={exportItem}>{t('export.excel')}</MenuItem>
+              <MenuItem disabled={results.length === 0} onSelect={() => { setExportFailed(false); exportToCSV(results); }} className={exportItem}>{t('export.csv')}</MenuItem>
               <MenuItem disabled={results.length === 0} onSelect={() => setPrinting(true)} className={exportItem}>{t('export.pdf')}</MenuItem>
             </MenuContent>
           </Menu>
@@ -216,13 +235,15 @@ export function OrdersTab() {
           </select>
         </div>
       </div>
+      {exportCount !== null && <p role="status" className="text-sm text-muted">{t('export.working', { count: exportCount })}</p>}
+      {exportFailed && <p role="alert" className="text-sm text-bad">{t('export.failed')}</p>}
+      {(activeShop || term) && <p className="text-xs text-muted">{t('orders.filter.scope', { count: searched.length })}</p>}
       <ToggleGroup
         aria-label={t('orders.filter.status')}
         value={[status === null ? 'all' : String(status)]}
         deselectable={false}
         onValueChange={([next]) => next && changeFilter(() => setStatus(next === 'all' ? null : Number(next)))}
-        // Narrow: one row that scrolls sideways, bleeding to the screen edges, instead of three rows of chips.
-        className="relative -mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] @3xl:mx-0 @3xl:flex-wrap @3xl:overflow-visible @3xl:px-0 @3xl:pb-0"
+        className="flex flex-wrap gap-1.5"
       >
         {statusChip(null, t('orders.status.all'), searched.length)}
         {statuses.map(s => statusChip(s.code, t(s.label), searched.filter(o => o.statusCode === s.code).length))}
@@ -235,7 +256,7 @@ export function OrdersTab() {
         <>
           {/* overflow-clip rounds the corners without becoming the scroller, so the header can stick to <main>. */}
           <div className="@5xl:overflow-clip @5xl:rounded-2xl @5xl:border @5xl:border-line @5xl:bg-card">
-            <table className="block w-full text-sm @5xl:table @5xl:table-fixed">
+            <table ref={list} tabIndex={-1} className="block w-full scroll-mt-2 text-sm @5xl:table @5xl:table-fixed">
               <colgroup className="hidden @5xl:table-column-group">
                 <col className="w-32" />
                 <col />
@@ -289,7 +310,7 @@ export function OrdersTab() {
 
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
             <p>{t('orders.showing', { from: from + 1, to: from + pageOrders.length, total: results.length })}</p>
-            {pages > 1 && <Pagination page={page} pages={pages} onPage={setRequestedPage} />}
+            {pages > 1 && <Pagination page={page} pages={pages} onPage={changePage} />}
             <select
               aria-label={t('orders.pageSize')}
               value={pageSize ?? 'all'}

@@ -2,7 +2,7 @@
 
 # Chính sách bảo mật
 
-*Cập nhật lần cuối: 26/12/2026 · Privacy Policy*
+*Cập nhật lần cuối: 27/12/2026 · Privacy Policy*
 
 ## 1. Tổng quan (Overview)
 
@@ -33,7 +33,7 @@ Khi bạn chọn «Bắt đầu phân tích», «Làm mới», «Phân tích l�
 
 Tệp Excel, CSV và bản in hoặc PDF chứa chi tiết các đơn theo bộ lọc của bạn. Các tệp này có thể bao gồm mã đơn, tên shop và sản phẩm. Hãy kiểm tra nội dung trước khi gửi cho người khác.
 
-Ảnh PNG hiển thị số liệu tổng hợp. Trong mục «Tài khoản trên ảnh», mặc định là «Ẩn». Chọn «Tên» để thêm tên đăng nhập hoặc tên hiển thị, hoặc «Ảnh và tên» để thêm cả ảnh đại diện nếu có. Tiện ích nhớ lựa chọn gần nhất trên trình duyệt này và áp dụng cho cả thẻ tổng kết năm.
+Ảnh PNG hiển thị số liệu tổng hợp. Trong mục «Tài khoản trên ảnh», mặc định là «Ẩn». Chọn «Tên» để thêm tên đăng nhập hoặc tên hiển thị, hoặc «Ảnh và tên» để thêm cả ảnh đại diện nếu có. Từ bản 3.6.3, tiện ích chỉ nhớ mẫu và tỉ lệ ảnh. Mỗi lần mở hộp tạo ảnh, tài khoản được ẩn. Thẻ tổng kết năm luôn ẩn tài khoản khi lưu nhanh. Bản 3.6.2 có thể dùng lại lựa chọn hiện tài khoản từ lần trước.
 
 **Xem kỹ ảnh trước khi lưu hoặc sao chép.** Chọn «Ẩn» không thay đổi ảnh đã lưu hoặc đã sao chép. Muốn thay ảnh trong bộ nhớ tạm, hãy sao chép lại.
 

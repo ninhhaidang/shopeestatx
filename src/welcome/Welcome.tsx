@@ -49,10 +49,10 @@ export function Welcome({ host }: { host: WelcomeHost }) {
           <span className={chip}>v{manifest.version}</span>
           <h1 className="text-3xl font-semibold text-balance">{t('welcome.tagline')}</h1>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <Button className="sm:w-auto sm:px-8" onClick={() => host.openShopee()}>
+            <Button aria-describedby="start-help" className="sm:w-auto sm:px-8" onClick={() => host.openShopee()}>
               {t('welcome.ctaButton')}
             </Button>
-            <p className="text-sm text-muted">{t('welcome.ctaNote')}</p>
+            <p id="start-help" className="max-w-md text-sm text-muted">{t('welcome.ctaNote')}</p>
           </div>
         </header>
 

@@ -1,10 +1,10 @@
 import { t } from '../i18n/index.js';
 import { Skeleton } from '../ui/components/Skeleton';
 
-/** Loading placeholder with the same layout as the Tổng quan screen; `message` is the progress line. */
-export function OverviewSkeleton({ message }: { message?: string }) {
+export function OverviewSkeleton() {
   return (
     <div role="status" aria-label={t('dash.loading')} className="grid gap-4 @2xl:grid-cols-[2fr_1fr]">
+      <p className="text-sm text-muted @2xl:col-span-2">{t('dash.loading')}</p>
       <div className="flex flex-col gap-4 @2xl:col-span-2 @2xl:flex-row @2xl:items-end @2xl:justify-between @2xl:gap-6">
         <div className="flex flex-col gap-2">
           <Skeleton className="h-4 w-28" />
@@ -19,7 +19,6 @@ export function OverviewSkeleton({ message }: { message?: string }) {
       </div>
       <Skeleton className="h-64 rounded-2xl" />
       <Skeleton className="h-64 rounded-2xl" />
-      {message && <p className="text-sm text-muted @2xl:col-span-2">{message}</p>}
     </div>
   );
 }

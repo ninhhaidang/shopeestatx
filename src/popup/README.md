@@ -2,22 +2,22 @@
 
 ## Overview
 
-[Popup.tsx](./Popup.tsx) renders the extension launcher: cached greeting and order summary, analysis action (or Open Shopee with a warning), open-the-saved-dashboard action, external links, help/privacy actions, and shared theme toggle. Chrome behavior stays behind a host interface.
+[Popup.tsx](./Popup.tsx) renders the extension launcher: saved account label and order summary, analysis action (or Open Shopee with a warning), open-the-saved-dashboard action, external links, help/privacy actions, and shared theme toggle. Chrome behavior stays behind a host interface.
 
 ## Interface
 
 - `Popup({ host })` consumes `PopupHost` from [host.ts](./host.ts).
-- `PopupHost` exposes `getUser()`, `getCache()`, `isOnShopee()`, `startAnalysis()`, `openDashboard()`, `openLogin()`, `openHelp()`, and `openPrivacy()`; `PopupUser` contains name and optional avatar; `PopupCache` holds the dashboard's order count (excluded statuses left out) and the cache time.
+- `PopupHost` exposes `getCache()`, `isOnShopee()`, `startAnalysis()`, `openDashboard()`, `openLogin()`, `openHelp()`, and `openPrivacy()`; `PopupUser` contains name and optional avatar; `PopupCache` holds the optional saved profile, the dashboard's order count (excluded statuses left out) and the cache time.
 - [chrome-host.ts](./chrome-host.ts) exports `chromeHost`, backed by Chrome tabs, runtime URLs, and extension storage.
 - [main.tsx](./main.tsx) initializes Vietnamese locale and mounts the popup under React `StrictMode` and shared `ThemeProvider`. [popup.html](./popup.html) is the HTML entry.
 - Shared rendering dependencies live in `src/ui`; domain and storage-key configuration lives in `src/config.ts`.
 
 ## Invariants
 
-- Analysis remains disabled until `isOnShopee()` resolves `true`. Only an explicit `false` shows the warning and swaps the start button for Open Shopee, avoiding an initial warning flash.
+- Analysis remains disabled until the cache read succeeds and `isOnShopee()` resolves `true`. Only an explicit `false` shows the warning and swaps the start button for Open Shopee, avoiding an initial warning flash.
 - Active-tab detection accepts only HTTPS on exactly the configured hostname; malformed/missing URLs return false. Starting analysis rechecks the active tab and binds the one-time request to its ID.
 - Async user/tab results are ignored after component cleanup.
-- Cached user lookup prefers `username` over `name`; missing data or storage errors produce no greeting.
+- A single cache read supplies both the saved account and the order count. Storage errors offer a retry. A successful read with no saved history shows the first-run notice.
 - The component delegates browser actions to its host rather than accessing `chrome.*` directly. The host assumes Chrome returns an active tab when starting analysis.
 
 ## Side Effects

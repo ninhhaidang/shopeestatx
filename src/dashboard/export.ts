@@ -24,7 +24,7 @@ function csvCell(value: string | number): string {
   return `"${text.replace(/"/g, '""')}"`;
 }
 
-export async function exportToExcel(filtered: Order[]): Promise<void> {
+export async function exportToExcel(filtered: Order[], onError: () => void = () => alert(t('export.failed'))): Promise<void> {
   if (filtered.length === 0) {
     alert(t('export.noData'));
     return;
@@ -77,7 +77,7 @@ export async function exportToExcel(filtered: Order[]): Promise<void> {
     })
     .catch(err => {
       console.error('Export failed:', err);
-      alert('Failed to export Excel. Please try again.');
+      onError();
     });
 }
 

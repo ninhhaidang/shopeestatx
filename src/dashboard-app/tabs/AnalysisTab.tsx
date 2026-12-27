@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { computeStats, needsRescan, type MetricCoverage, type Stats } from '../../dashboard/stats.js';
 import { t } from '../../i18n/index.js';
-import { NoOrdersInRange } from '../components/NoOrdersInRange';
+import { Button } from '../../ui/components/Button';
 import { RescanBanner } from '../components/RescanBanner';
 import { useDashboard } from '../context';
 import { money } from '../format';
@@ -90,21 +90,30 @@ function Products({ quantity, price, coverage, onSelect }: { quantity: ProductRo
  * Habits and products follow the selected range; the other cards say which period they cover.
  */
 export function AnalysisTab() {
-  const { data, orders, range, now, showOrders } = useDashboard();
+  const { data, orders, range, now, showOrders, resetRange } = useDashboard();
   const stats = useMemo(() => computeStats(orders), [orders]);
   const stale = needsRescan(orders);
 
-  if (orders.length === 0) return <NoOrdersInRange />;
+  const empty = orders.length === 0;
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @5xl:grid-cols-6">
+      {empty && (
+        <div role="status" className="col-span-full flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-card p-3 text-sm">
+          <div>
+            <p className="font-medium">{t('dash.noOrdersInRange.title')}</p>
+            <p className="text-xs text-muted">{t('analysis.emptyScope')}</p>
+          </div>
+          <Button variant="link" onClick={resetRange}>{t('dash.noOrdersInRange.action')}</Button>
+        </div>
+      )}
       {stale && <RescanBanner className="col-span-full" />}
       <div className="min-w-0 @5xl:col-span-4"><Insights orders={data.orders} now={now} /></div>
       <div className="min-w-0 @5xl:col-span-2"><Budget allOrders={data.orders} now={now} /></div>
-      <Heatmap orders={data.orders} range={range} now={now} />
-      <Habits stats={stats} />
+      <Heatmap fullWidth={empty} orders={data.orders} range={range} now={now} />
+      {!empty && <Habits stats={stats} />}
       <Loyalty orders={data.orders} onSelect={shop => showOrders({ shop })} />
-      <Products
+      {!empty && <Products
         onSelect={name => showOrders({ search: name })}
         coverage={stats.coverage.products}
         quantity={{
@@ -115,7 +124,7 @@ export function AnalysisTab() {
           title: t('stats.priciest'),
           rows: stats.priciest.map(p => ({ name: p.name, value: money(p.unitPrice), share: p.unitPrice / (stats.priciest[0]?.unitPrice || 1) })),
         }}
-      />
+      />}
     </div>
   );
 }

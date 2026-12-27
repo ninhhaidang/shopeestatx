@@ -6,7 +6,7 @@ import { Button } from '../ui/components/Button';
 import { Logo } from '../ui/components/Logo';
 import { ThemeToggle } from '../ui/components/ThemeToggle';
 import { card } from '../ui/styles/classes';
-import type { PopupCache, PopupHost, PopupUser } from './host';
+import type { PopupCache, PopupHost } from './host';
 
 const EXTERNAL_LINKS = [
   {
@@ -33,21 +33,22 @@ function RowContent({ children, external }: { children: ReactNode; external?: bo
 
 /** Popup launcher: account and cached-data summary, share image and saved dashboard (with cached orders), start (or Open Shopee), links. */
 export function Popup({ host, now = new Date() }: { host: PopupHost; now?: Date }) {
-  const [user, setUser] = useState<PopupUser | null>(null);
-  const [cache, setCache] = useState<PopupCache | null>(null);
+  const [history, setHistory] = useState<PopupCache | null | 'loading' | 'failed'>('loading');
+  const [attempt, setAttempt] = useState(0);
+  const cache = typeof history === 'object' ? history : null;
+  const user = cache?.user;
   const [actionError, setActionError] = useState<string | null>(null);
   // Assume we are on Shopee until the host says otherwise, so the warning never flashes for logged-in users.
   const [onShopee, setOnShopee] = useState<boolean | null>(null);
 
   useEffect(() => {
     let live = true;
-    void host.getUser().then((u) => live && setUser(u), () => {});
-    void host.getCache().then((c) => live && setCache(c), () => {});
+    void host.getCache().then(c => live && setHistory(c), () => live && setHistory('failed'));
     void host.isOnShopee().then((on) => live && setOnShopee(on), () => live && setOnShopee(false));
     return () => {
       live = false;
     };
-  }, [host]);
+  }, [host, attempt]);
 
   const runAction = (action: () => Promise<void> | void) => {
     setActionError(null);
@@ -74,7 +75,15 @@ export function Popup({ host, now = new Date() }: { host: PopupHost; now?: Date 
       </header>
 
       <main className={`${card} flex flex-col gap-3`}>
-        {user ? (
+        {history === 'failed' ? (
+          <div role="alert" className="rounded-lg bg-warn-bg p-3 text-sm text-warn-fg">
+            <p>{t('popup.readFailed')}</p>
+            <Button variant="link" className="mt-2" onClick={() => {
+              setHistory('loading');
+              setAttempt(n => n + 1);
+            }}>{t('popup.readAgain')}</Button>
+          </div>
+        ) : history === 'loading' ? <p className="text-sm text-muted">{t('popup.reading')}</p> : user ? (
           <div className="flex items-center gap-3">
             {/* The initial shows when there is no avatar or it fails to load. */}
             <span aria-hidden="true" className="relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-full bg-bg font-semibold text-muted">
@@ -84,8 +93,8 @@ export function Popup({ host, now = new Date() }: { host: PopupHost; now?: Date 
               )}
             </span>
             <p className="flex min-w-0 flex-col">
-              <span className="truncate font-semibold">
-                <span className="font-normal text-muted">{t('popup.hello')}, </span>
+              <span className="truncate font-semibold" title={user.name}>
+                <span className="block text-xs font-normal text-muted">{t('popup.savedAccount')}</span>
                 {user.name}
               </span>
               {summary && <span className="text-xs text-muted">{summary}</span>}
@@ -111,7 +120,7 @@ export function Popup({ host, now = new Date() }: { host: PopupHost; now?: Date 
         )}
 
         {/* Chrome Web Store policy: say what is read, and that starting is consent, before the first collection. */}
-        {!cache && onShopee !== false && <p id="data-notice" className="text-sm">{t('popup.dataNotice')}</p>}
+        {history === null && onShopee !== false && <p id="data-notice" className="text-sm">{t('popup.dataNotice')}</p>}
         {onShopee === false ? (
           <>
             <p role="status" className="rounded-lg bg-warn-bg px-3 py-2 text-sm text-warn-fg">
@@ -120,7 +129,7 @@ export function Popup({ host, now = new Date() }: { host: PopupHost; now?: Date 
             <Button variant={cache ? 'secondary' : 'primary'} onClick={() => runAction(() => host.openLogin())}>{t('popup.openShopee')}</Button>
           </>
         ) : (
-          <Button variant={cache ? 'secondary' : 'primary'} disabled={onShopee !== true} aria-describedby={cache ? undefined : 'data-notice'} onClick={() => runAction(() => host.startAnalysis())}>
+          <Button variant={cache ? 'secondary' : 'primary'} disabled={onShopee !== true || typeof history === 'string'} aria-describedby={history === null ? 'data-notice' : undefined} onClick={() => runAction(() => host.startAnalysis())}>
             {t('popup.btnStart')}
           </Button>
         )}

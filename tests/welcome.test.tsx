@@ -26,6 +26,7 @@ describe('Welcome', () => {
     const firstSection = screen.getAllByRole('heading', { level: 2 })[0];
     expect(cta.compareDocumentPosition(firstSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
+    expect(cta).toHaveAccessibleDescription(/biểu tượng ShopeeStatX.*Bắt đầu phân tích/);
     await user.click(cta);
     expect(host.openShopee).toHaveBeenCalledOnce();
   });

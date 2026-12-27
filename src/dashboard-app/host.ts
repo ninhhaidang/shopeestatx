@@ -14,6 +14,7 @@ export class CancelledScan extends Error {}
 export interface DashboardHost {
   /** Legacy synchronous launch flag for injected hosts and component tests. */
   readonly scanOnOpen: boolean;
+  readonly hasSource?: boolean;
   /** Legacy synchronous share flag for injected hosts and component tests. */
   readonly shareOnOpen?: boolean;
   /** Asynchronous one-time popup request, claimed from an extension-only channel. */
@@ -25,7 +26,7 @@ export interface DashboardHost {
    * All scans preserve orders for the same account. Uncertain identity requires a decision.
    * `onProgress` reports how many orders have been fetched so far.
    */
-  refresh(onProgress: (count: number) => void, decide?: DecideAccount, signal?: AbortSignal): Promise<{ data: OrderData; added: number }>;
+  refresh(onProgress: (count: number) => void, decide?: DecideAccount, signal?: AbortSignal, onSaving?: () => void): Promise<{ data: OrderData; added: number }>;
   /** An accepted replacement in a different extension page invalidates this dashboard. */
   onAccountReplaced?(listener: () => void): () => void;
   openSaved?(): void;

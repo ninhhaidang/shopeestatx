@@ -26,7 +26,7 @@ const FILL = [
 const dayOf = (key: string) => formatDate(new Date(`${key}T00:00:00`));
 
 /** Orders per day over the 12 months ending at the range's last day, from the whole history (calendar view), with the same numbers as a screen-reader table. */
-export function Heatmap({ orders, range, now }: { orders: Order[]; range: DateRange; now: Date }) {
+export function Heatmap({ orders, range, now, fullWidth }: { fullWidth?: boolean; orders: Order[]; range: DateRange; now: Date }) {
   const grid = useMemo(() => {
     const { start, end } = heatmapWindow(range, now);
     return buildHeatmapGrid(orders, start, end);
@@ -53,7 +53,7 @@ export function Heatmap({ orders, range, now }: { orders: Order[]; range: DateRa
   const height = 7 * STEP + TOP;
 
   return (
-    <section aria-labelledby="analysis-heatmap" className={`${card} min-w-0 @5xl:col-span-6 @7xl:col-span-4`}>
+    <section aria-labelledby="analysis-heatmap" className={`${card} min-w-0 @5xl:col-span-6 ${fullWidth ? '' : '@7xl:col-span-4'}`}>
       <div className="flex flex-wrap items-center gap-2">
         <h3 id="analysis-heatmap" className="text-base font-semibold">{title}</h3>
         <span className={chip}>{t('analysis.scope.year')}</span>

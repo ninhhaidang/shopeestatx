@@ -60,7 +60,7 @@ export function Privacy() {
         <header className="mb-2 flex flex-col gap-2">
           <h1 className="text-3xl font-semibold">Chính sách bảo mật</h1>
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
-            <span className={chip}>Cập nhật lần cuối: 26/12/2026</span>
+            <span className={chip}>Cập nhật lần cuối: 27/12/2026</span>
             <em>Privacy Policy</em>
           </p>
         </header>
@@ -120,8 +120,8 @@ export function Privacy() {
             </p>
             <p>
               Ảnh PNG hiển thị số liệu tổng hợp. Trong mục «Tài khoản trên ảnh», mặc định là «Ẩn». Chọn «Tên» để thêm tên đăng nhập
-              hoặc tên hiển thị, hoặc «Ảnh và tên» để thêm cả ảnh đại diện nếu có. Tiện ích nhớ lựa chọn gần nhất trên trình duyệt
-              này và áp dụng cho cả thẻ tổng kết năm.
+              hoặc tên hiển thị, hoặc «Ảnh và tên» để thêm cả ảnh đại diện nếu có. Từ bản 3.6.3, tiện ích chỉ nhớ mẫu và tỉ lệ ảnh. Mỗi lần mở hộp tạo ảnh,
+              tài khoản được ẩn. Thẻ tổng kết năm luôn ẩn tài khoản khi lưu nhanh. Bản 3.6.2 có thể dùng lại lựa chọn hiện tài khoản từ lần trước.
             </p>
             <p className="rounded-lg bg-bg p-3">
               <strong>Xem kỹ ảnh trước khi lưu hoặc sao chép.</strong> Chọn «Ẩn» không thay đổi ảnh đã lưu hoặc đã sao chép. Muốn

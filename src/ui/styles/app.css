@@ -46,3 +46,8 @@
     scroll-behavior: auto !important;
   }
 }
+
+@keyframes scan-sweep {
+  from { transform: translateX(0); }
+  to { transform: translateX(200%); }
+}
